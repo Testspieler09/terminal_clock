@@ -79,8 +79,8 @@ pub(crate) async fn handle_events(
 }
 
 async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key: KeyEvent) {
-    match state.application_state.clone() {
-        ApplicationState::RunningClock => handle_normal_keys(state, key, components),
+    match state.application_state {
+        ApplicationState::RunningClock => handle_default_clock_keys(state, key, components),
         ApplicationState::ShowingHero => handle_hero_keys(state, key, components),
         ApplicationState::ShowingSettings => {
             components.settings_menu.handle_setting_keys(key, state)
@@ -88,6 +88,7 @@ async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key:
         ApplicationState::ShowingHelp
         | ApplicationState::RunningTimer
         | ApplicationState::RunningPomodoro
+        | ApplicationState::RunningStopWatch
         | ApplicationState::ShowingFirework
         | ApplicationState::Finished => {}
     }
@@ -174,14 +175,16 @@ fn handle_global_keys(
                 components.settings_menu.set_called_from_hero(false);
                 ControlFlow::Break(())
             }
-            ApplicationState::RunningClock => {
-                if matches!(key_event.code, KeyCode::Char('q')) {
+            ApplicationState::RunningClock
+            | ApplicationState::RunningPomodoro
+            | ApplicationState::RunningTimer
+            | ApplicationState::RunningStopWatch => match key_event.code {
+                KeyCode::Char('q') => {
                     state.application_state = ApplicationState::Finished;
                     ControlFlow::Break(())
-                } else {
-                    ControlFlow::Continue(())
                 }
-            }
+                _ => ControlFlow::Continue(()),
+            },
             ApplicationState::ShowingFirework => {
                 components.firework_animation.skip();
                 state.application_state = ApplicationState::Finished;
@@ -189,11 +192,24 @@ fn handle_global_keys(
             }
             _ => ControlFlow::Continue(()),
         },
+        KeyCode::Char('{') => {
+            state.application_state = state.application_state.prev_clock_state();
+            ControlFlow::Break(())
+        }
+        KeyCode::Char('}') => {
+            state.application_state = state.application_state.next_clock_state();
+            ControlFlow::Break(())
+        }
+
         _ => ControlFlow::Continue(()),
     }
 }
 
-fn handle_normal_keys(state: &mut TuiState, key_event: KeyEvent, components: &mut TuiComponents) {
+fn handle_default_clock_keys(
+    state: &mut TuiState,
+    key_event: KeyEvent,
+    components: &mut TuiComponents,
+) {
     match key_event.code {
         KeyCode::Esc => {
             state.application_state = ApplicationState::ShowingHero;

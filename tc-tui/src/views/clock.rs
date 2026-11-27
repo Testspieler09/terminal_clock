@@ -1,15 +1,84 @@
-use chrono::Local;
-use ratatui::{Frame, prelude::Constraint};
-use tc_models::clock::ClockBehaviour;
+use chrono::{DateTime, Local};
+use ratatui::{Frame, layout::Rect, prelude::Constraint};
+use tc_models::{clock::ClockBehaviour, quote::Quote};
 
 use crate::{
-    TuiState, assets,
+    ApplicationState, TuiState, assets,
     components::fallback_terminal_too_small::FallbackView,
     helpers::{
         center_widget, center_widget_horizontally, unstable_widget_fits_frame, widget_fits_frame,
     },
     tui_models::tui_traits::{Dimensions, TcWidget},
 };
+
+type SubsectionCtx<'a> = Option<(SubSectionWidget<'a>, Rect, bool)>;
+
+enum SubSectionWidget<'a> {
+    Default(&'a Quote),
+    Pomodoro,
+    Timer,
+    StopWatch,
+}
+
+impl<'a> TcWidget<'a> for SubSectionWidget<'a> {
+    fn render(self, area: Rect, buf: &mut ratatui::prelude::Buffer, state: &'a TuiState) {
+        match self {
+            SubSectionWidget::Default(quote) => quote.render(area, buf, state),
+            SubSectionWidget::Pomodoro => todo!(),
+            SubSectionWidget::Timer => todo!(),
+            SubSectionWidget::StopWatch => todo!(),
+        }
+    }
+}
+
+/// Each clock variant has its own use case for the quote section below the main ascii clock.
+/// This function is meant to decouple the [`render_clock_view`] function from the
+/// setup for this section.
+fn get_subsection_ctx<'a>(
+    state: &TuiState,
+    frame: &mut Frame<'_>,
+    clock_area: Rect,
+) -> SubsectionCtx<'a> {
+    let tui_assets = assets();
+
+    match state.application_state {
+        ApplicationState::RunningClock => {
+            let quote = tui_assets.get_quote(state.quote_idx);
+            quote.map(|quote| {
+                let qw = quote.width();
+                let qh = quote.height();
+                let quote_area = center_widget_horizontally(
+                    frame.area(),
+                    Constraint::Length(qw),
+                    Constraint::Length(qh),
+                    clock_area.y + clock_area.height + 1,
+                );
+                let overflows = widget_fits_frame(frame, quote, quote_area);
+                (SubSectionWidget::Default(quote), quote_area, overflows)
+            })
+        }
+        ApplicationState::RunningPomodoro => None,
+        ApplicationState::RunningTimer => None,
+        ApplicationState::RunningStopWatch => None,
+        ApplicationState::ShowingHero
+        | ApplicationState::ShowingHelp
+        | ApplicationState::ShowingSettings
+        | ApplicationState::ShowingFirework
+        | ApplicationState::Finished => unreachable!(),
+    }
+}
+
+fn get_timestamp(state: &TuiState) -> DateTime<Local> {
+    if state.pomodoro.is_active() {
+        state.pomodoro.get_timestamp()
+    // }else if state.timer.is_active() {
+    // state.timer.get_timestamp()
+    // }else if state.stopwatch.is_active() {
+    // state.stopwatch.get_timestamp()
+    } else {
+        Local::now()
+    }
+}
 
 pub(crate) fn render_clock_view(frame: &mut Frame<'_>, state: &TuiState) {
     let tui_assets = assets();
@@ -18,16 +87,10 @@ pub(crate) fn render_clock_view(frame: &mut Frame<'_>, state: &TuiState) {
     let clock = tui_assets.get_clock(state.clock_state.clock_face_idx);
     let color_theme = tui_assets.get_color_theme(state.color_theme_idx);
 
-    let timestamp = if state.pomodoro.is_active() {
-        state.pomodoro.get_timestamp()
-    } else {
-        Local::now()
-    };
-
     let (clock_widget, clock_w, clock_h) = clock.generate_clock_face_with_dimensions(
         color_theme,
         state.clock_state.clock_time_fmt,
-        timestamp,
+        get_timestamp(state),
     );
     let clock_area = center_widget(
         frame_area,
@@ -37,26 +100,10 @@ pub(crate) fn render_clock_view(frame: &mut Frame<'_>, state: &TuiState) {
     let clock_overflows =
         unstable_widget_fits_frame(frame, (clock_w as u16, clock_h as u16), clock_area);
 
-    let quote = tui_assets.get_quote(state.quote_idx);
-
-    let quote_info = quote.as_ref().map(|quote| {
-        let qw = quote.width();
-        let qh = quote.height();
-
-        let quote_area = center_widget_horizontally(
-            frame_area,
-            Constraint::Length(qw),
-            Constraint::Length(qh),
-            clock_area.y + clock_area.height + 1,
-        );
-
-        let overflows = widget_fits_frame(frame, *quote, quote_area);
-
-        (quote, quote_area, overflows)
-    });
+    let subsection_ctx = get_subsection_ctx(state, frame, clock_area);
 
     let needs_fallback =
-        clock_overflows || quote_info.as_ref().map(|(_, _, o)| *o).unwrap_or(false);
+        clock_overflows || subsection_ctx.as_ref().map(|(_, _, o)| *o).unwrap_or(false);
     if needs_fallback {
         let fallback_view = FallbackView;
         fallback_view.render(frame_area, frame.buffer_mut(), state);
@@ -65,7 +112,7 @@ pub(crate) fn render_clock_view(frame: &mut Frame<'_>, state: &TuiState) {
     }
 
     frame.render_widget(clock_widget, clock_area);
-    if let Some((quote, quote_area, _)) = quote_info {
-        quote.render(quote_area, frame.buffer_mut(), state);
+    if let Some((subsection_widget, subsection_area, _)) = subsection_ctx {
+        subsection_widget.render(subsection_area, frame.buffer_mut(), state);
     }
 }

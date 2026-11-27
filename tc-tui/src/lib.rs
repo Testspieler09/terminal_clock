@@ -116,11 +116,12 @@ impl TuiRenderer {
         );
 
         match state.application_state {
-            ApplicationState::RunningClock => {
+            ApplicationState::RunningClock
+            | ApplicationState::RunningPomodoro
+            | ApplicationState::RunningTimer
+            | ApplicationState::RunningStopWatch => {
                 render_clock_view(frame, state);
             }
-            ApplicationState::RunningPomodoro => todo!(),
-            ApplicationState::RunningTimer => todo!(),
             ApplicationState::ShowingHero => {
                 components
                     .logo

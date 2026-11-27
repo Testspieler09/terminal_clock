@@ -68,6 +68,8 @@ pub struct TuiState {
     pub clock_state: ClockState,
     pub quote_idx: Option<u16>,
     pub pomodoro: PomodoroTimer,
+    // pub timer: NormalTimer,
+    // pub stopwatch: StopWatch,
     pub refresh_rate: u16,
     pub needed_width: u16,
     pub needed_height: u16,

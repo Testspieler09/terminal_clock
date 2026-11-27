@@ -135,7 +135,7 @@ impl PomodoroTimer {
     }
 }
 
-impl TcWidget<'_> for PomodoroTimer {
+impl TcWidget<'_> for &PomodoroTimer {
     fn render(self, _area: Rect, _buf: &mut Buffer, _state: &TuiState) {
         todo!()
     }
