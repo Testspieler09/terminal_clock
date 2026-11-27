@@ -6,7 +6,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use crate::{
     TuiAction,
-    components::pomodoro::PomodoroTimer,
+    components::{pomodoro::PomodoroTimer, timer::NormalTimer},
     tui_models::{
         application::ApplicationState,
         clock::ClockState,
@@ -58,6 +58,7 @@ impl TuiAssets {
             color_theme_idx,
             quote_idx,
             pomodoro: PomodoroTimer::default(),
+            timer: NormalTimer::default(),
             refresh_rate,
             needed_width: 0,
             needed_height: 0,

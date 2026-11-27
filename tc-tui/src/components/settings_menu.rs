@@ -18,7 +18,6 @@ use crate::{
     tui_models::{
         selector::{Selector, SelectorState, SettingsSelector},
         settings::Setting,
-        tui_action::TuiAction,
         tui_constants::{COLOR_TAB_CONFIG, GENERAL_TAB_CONFIG, POMODORO_TAB_CONFIG},
         tui_traits::{Dimensions, TcWidget},
     },
@@ -69,9 +68,6 @@ pub(crate) struct SettingMenu {
     /// Needed for the navigation
     called_from_hero: bool,
 
-    /// Fields for applying the action based on the changed option
-    pending_action: Option<TuiAction>,
-
     height: u16,
     width: u16,
 
@@ -111,7 +107,6 @@ impl SettingMenu {
             pomodoro_tab_selectors,
             color_tab_selectors,
             called_from_hero: false,
-            pending_action: None,
             height: 40u16,
             width: 90u16,
             active_desc: String::new(),
@@ -301,7 +296,7 @@ impl SettingMenu {
     }
 
     pub fn handle_setting_keys(&mut self, key_event: KeyEvent, state: &mut TuiState) {
-        self.pending_action = None;
+        let mut pending_action = None;
 
         match key_event.code {
             KeyCode::Char('j') | KeyCode::Down => self.next_settings_option(),
@@ -320,7 +315,7 @@ impl SettingMenu {
                 self.set_called_from_hero(false);
             }
             _ => {
-                self.pending_action = match self.current_tab {
+                pending_action = match self.current_tab {
                     SettingsTab::General(idx) => {
                         self.general_tab_selectors[idx as usize].handle_keys(key_event)
                     }
@@ -334,7 +329,7 @@ impl SettingMenu {
             }
         }
 
-        if let Some(action) = self.pending_action
+        if let Some(action) = pending_action
             && let Err(e) = state.action_tx.send(action)
         {
             panic!(

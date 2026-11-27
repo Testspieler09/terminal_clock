@@ -1,11 +1,10 @@
 use chrono::{DateTime, Local, Timelike};
-use ratatui::prelude::{Buffer, Rect};
 use tokio::time::{Duration, Instant};
 
-use crate::tui_models::{tui::TuiState, tui_traits::TcWidget};
+use crate::tui_models::application::ApplicationState;
 
 #[derive(PartialEq, Eq)]
-pub(crate) enum TimerPhase {
+enum PomodoroPhase {
     NotStarted,
     Work,
     ShortBreak,
@@ -33,9 +32,9 @@ impl Default for PomodoroConfig {
     }
 }
 
-pub(crate) struct PomodoroState {
+struct PomodoroState {
     pub session: u32,
-    pub phase: TimerPhase,
+    pub phase: PomodoroPhase,
     pub remaining_secs: u64,
 }
 
@@ -58,20 +57,24 @@ impl PomodoroTimer {
             config,
             state: PomodoroState {
                 session: 1,
-                phase: TimerPhase::NotStarted,
+                phase: PomodoroPhase::NotStarted,
                 remaining_secs: work_duration * 60,
             },
             last_tick: Instant::now(),
         }
     }
 
-    pub async fn tick(&mut self) {
+    pub fn tick(&mut self) {
         let now = Instant::now();
-        if now.duration_since(self.last_tick) >= Duration::from_secs(1) {
-            self.last_tick = now;
-            if self.state.remaining_secs > 0 {
-                self.state.remaining_secs -= 1;
-            } else {
+        let elapsed = now.duration_since(self.last_tick);
+
+        if elapsed >= Duration::from_secs(1) {
+            let elapsed_secs = elapsed.as_secs();
+            self.last_tick += Duration::from_secs(elapsed_secs);
+
+            self.state.remaining_secs = self.state.remaining_secs.saturating_sub(elapsed_secs);
+
+            if self.state.remaining_secs == 0 {
                 self.advance_phase();
             }
         }
@@ -79,43 +82,39 @@ impl PomodoroTimer {
 
     fn advance_phase(&mut self) {
         match self.state.phase {
-            TimerPhase::Work => {
+            PomodoroPhase::Work => {
                 if self.state.session >= self.config.total_sessions {
-                    self.state.phase = TimerPhase::Finished;
+                    self.state.phase = PomodoroPhase::Finished;
                 } else if self
                     .state
                     .session
                     .is_multiple_of(self.config.sessions_before_long_break)
                 {
-                    self.state.phase = TimerPhase::LongBreak;
+                    self.state.phase = PomodoroPhase::LongBreak;
                     self.state.remaining_secs = self.config.long_break_duration_min * 60;
                 } else {
-                    self.state.phase = TimerPhase::ShortBreak;
+                    self.state.phase = PomodoroPhase::ShortBreak;
                     self.state.remaining_secs = self.config.short_break_duration_min * 60;
                 }
             }
-            TimerPhase::ShortBreak | TimerPhase::LongBreak => {
+            PomodoroPhase::ShortBreak | PomodoroPhase::LongBreak => {
                 self.state.session += 1;
                 if self.state.session > self.config.total_sessions {
-                    self.state.phase = TimerPhase::Finished;
+                    self.state.phase = PomodoroPhase::Finished;
                 } else {
-                    self.state.phase = TimerPhase::Work;
+                    self.state.phase = PomodoroPhase::Work;
                     self.state.remaining_secs = self.config.work_duration_min * 60;
                 }
             }
-            TimerPhase::NotStarted | TimerPhase::Finished => {}
+            PomodoroPhase::NotStarted | PomodoroPhase::Finished => {}
         }
     }
 
-    pub(crate) fn is_active(&self) -> bool {
-        matches!(
-            self.state.phase,
-            TimerPhase::Work | TimerPhase::ShortBreak | TimerPhase::LongBreak
-        )
-    }
-
     pub(crate) fn get_timestamp(&self) -> DateTime<Local> {
-        if self.state.phase == TimerPhase::NotStarted || self.state.phase == TimerPhase::Finished {
+        if matches!(
+            self.state.phase,
+            PomodoroPhase::NotStarted | PomodoroPhase::Finished
+        ) {
             unreachable!("get_timestamp was called without the pomodoro timer active.");
         }
 
@@ -132,11 +131,5 @@ impl PomodoroTimer {
             .unwrap()
             .with_nanosecond(0)
             .unwrap()
-    }
-}
-
-impl TcWidget<'_> for &PomodoroTimer {
-    fn render(self, _area: Rect, _buf: &mut Buffer, _state: &TuiState) {
-        todo!()
     }
 }

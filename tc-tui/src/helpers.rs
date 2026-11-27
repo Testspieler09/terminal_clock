@@ -1,3 +1,5 @@
+use std::{io, io::Write};
+
 use ratatui::{
     Frame,
     layout::{Constraint, Flex, Layout, Rect},
@@ -92,6 +94,16 @@ pub(crate) fn unstable_widget_fits_frame(
     widget_does_not_fit_area
         || area.x + area.width > frame_area.width
         || area.y + area.height > frame_area.height
+}
+
+/// This will not always work but is a best effort.
+///
+/// Issues can be related to how different backends handle the sequence.
+/// Also tools like tmux or similar can intercept the sound.
+pub(crate) fn try_ring_bell() -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    stdout.write_all(b"\x07")?;
+    stdout.flush()
 }
 
 #[cfg(test)]

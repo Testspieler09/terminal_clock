@@ -9,6 +9,7 @@ use tokio::{
 };
 
 use crate::{
+    assets,
     components::hero::MenuLabel,
     tui_models::{
         application::ApplicationState,
@@ -85,10 +86,10 @@ async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key:
         ApplicationState::ShowingSettings => {
             components.settings_menu.handle_setting_keys(key, state)
         }
+        ApplicationState::RunningTimer => state.timer.handle_timer_keys(key),
         ApplicationState::ShowingHelp
-        | ApplicationState::RunningTimer
         | ApplicationState::RunningPomodoro
-        | ApplicationState::RunningStopWatch
+        | ApplicationState::RunningStopwatch
         | ApplicationState::ShowingFirework
         | ApplicationState::Finished => {}
     }
@@ -178,7 +179,7 @@ fn handle_global_keys(
             ApplicationState::RunningClock
             | ApplicationState::RunningPomodoro
             | ApplicationState::RunningTimer
-            | ApplicationState::RunningStopWatch => match key_event.code {
+            | ApplicationState::RunningStopwatch => match key_event.code {
                 KeyCode::Char('q') => {
                     state.application_state = ApplicationState::Finished;
                     ControlFlow::Break(())
@@ -192,6 +193,10 @@ fn handle_global_keys(
             }
             _ => ControlFlow::Continue(()),
         },
+        // TODO: rework the keymap here, so it is cleaner, maybe first press C for clock and
+        // T for theme?! then use p and n to do previous and next
+        //
+        // It could also make sense to fzf a specific one by name or similar
         KeyCode::Char('{') => {
             state.application_state = state.application_state.prev_clock_state();
             ControlFlow::Break(())
@@ -200,7 +205,23 @@ fn handle_global_keys(
             state.application_state = state.application_state.next_clock_state();
             ControlFlow::Break(())
         }
+        KeyCode::Char('[') => {
+            let tui_assets = assets();
+            let themes_len = tui_assets.color_themes.len() as u16;
+            if themes_len > 0 {
+                state.color_theme_idx = (state.color_theme_idx + themes_len - 1) % themes_len;
+            }
+            ControlFlow::Break(())
+        }
 
+        KeyCode::Char(']') => {
+            let tui_assets = assets();
+            let themes_len = tui_assets.color_themes.len() as u16;
+            if themes_len > 0 {
+                state.color_theme_idx = (state.color_theme_idx + 1) % themes_len;
+            }
+            ControlFlow::Break(())
+        }
         _ => ControlFlow::Continue(()),
     }
 }

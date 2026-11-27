@@ -9,3 +9,5 @@ pub(super) mod number_input;
 pub(super) mod pomodoro;
 pub(super) mod quote;
 pub(super) mod settings_menu;
+pub(super) mod stopwatch;
+pub(super) mod timer;

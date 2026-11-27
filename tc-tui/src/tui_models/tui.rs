@@ -12,7 +12,7 @@ use crate::{
     Result,
     components::{
         fireworks::FireworksAnimation, help_box::HelpBox, hero::Hero, logo::Logo,
-        pomodoro::PomodoroTimer, settings_menu::SettingMenu,
+        pomodoro::PomodoroTimer, settings_menu::SettingMenu, timer::NormalTimer,
     },
     tui_models::{application::ApplicationState, clock::ClockState, tui_action::TuiAction},
 };
@@ -68,7 +68,7 @@ pub struct TuiState {
     pub clock_state: ClockState,
     pub quote_idx: Option<u16>,
     pub pomodoro: PomodoroTimer,
-    // pub timer: NormalTimer,
+    pub timer: NormalTimer,
     // pub stopwatch: StopWatch,
     pub refresh_rate: u16,
     pub needed_width: u16,

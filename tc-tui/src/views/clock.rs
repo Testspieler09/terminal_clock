@@ -42,7 +42,7 @@ fn get_subsection_ctx<'a>(
     let tui_assets = assets();
 
     match state.application_state {
-        ApplicationState::RunningClock => {
+        ApplicationState::RunningClock /* | ApplicationState::RunningTimer */ => {
             let quote = tui_assets.get_quote(state.quote_idx);
             quote.map(|quote| {
                 let qw = quote.width();
@@ -57,9 +57,9 @@ fn get_subsection_ctx<'a>(
                 (SubSectionWidget::Default(quote), quote_area, overflows)
             })
         }
-        ApplicationState::RunningPomodoro => None,
         ApplicationState::RunningTimer => None,
-        ApplicationState::RunningStopWatch => None,
+        ApplicationState::RunningPomodoro => None,
+        ApplicationState::RunningStopwatch => None,
         ApplicationState::ShowingHero
         | ApplicationState::ShowingHelp
         | ApplicationState::ShowingSettings
@@ -69,11 +69,11 @@ fn get_subsection_ctx<'a>(
 }
 
 fn get_timestamp(state: &TuiState) -> DateTime<Local> {
-    if state.pomodoro.is_active() {
+    if matches!(state.application_state, ApplicationState::RunningPomodoro) {
         state.pomodoro.get_timestamp()
-    // }else if state.timer.is_active() {
-    // state.timer.get_timestamp()
-    // }else if state.stopwatch.is_active() {
+    } else if matches!(state.application_state, ApplicationState::RunningTimer) {
+        state.timer.get_timestamp()
+    // }else if matches!(state.application_state, ApplicationState::RunningStopwatch){
     // state.stopwatch.get_timestamp()
     } else {
         Local::now()

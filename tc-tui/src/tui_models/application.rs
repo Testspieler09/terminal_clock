@@ -1,4 +1,4 @@
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub enum ApplicationState {
     /// The clock is running and displayed for the user
     RunningClock,
@@ -10,7 +10,7 @@ pub enum ApplicationState {
     RunningTimer,
 
     /// Run the stopwatch. Using the clock for display
-    RunningStopWatch,
+    RunningStopwatch,
 
     /// The hero menu (TerminalClock title, Settings, Help, Quit) is rendered
     ShowingHero,
@@ -33,8 +33,8 @@ impl ApplicationState {
         match self {
             ApplicationState::RunningClock => ApplicationState::RunningPomodoro,
             ApplicationState::RunningPomodoro => ApplicationState::RunningTimer,
-            ApplicationState::RunningTimer => ApplicationState::RunningStopWatch,
-            ApplicationState::RunningStopWatch => ApplicationState::RunningClock,
+            ApplicationState::RunningTimer => ApplicationState::RunningStopwatch,
+            ApplicationState::RunningStopwatch => ApplicationState::RunningClock,
             ApplicationState::ShowingHero
             | ApplicationState::ShowingHelp
             | ApplicationState::ShowingSettings
@@ -45,10 +45,10 @@ impl ApplicationState {
 
     pub fn next_clock_state(&self) -> Self {
         match self {
-            ApplicationState::RunningClock => ApplicationState::RunningStopWatch,
+            ApplicationState::RunningClock => ApplicationState::RunningStopwatch,
             ApplicationState::RunningPomodoro => ApplicationState::RunningClock,
             ApplicationState::RunningTimer => ApplicationState::RunningPomodoro,
-            ApplicationState::RunningStopWatch => ApplicationState::RunningTimer,
+            ApplicationState::RunningStopwatch => ApplicationState::RunningTimer,
             ApplicationState::ShowingHero
             | ApplicationState::ShowingHelp
             | ApplicationState::ShowingSettings

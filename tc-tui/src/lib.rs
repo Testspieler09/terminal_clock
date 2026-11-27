@@ -90,11 +90,16 @@ impl TuiRenderer {
             let should_exit =
                 controller::handle_events(&mut tui_state, &mut tui_components).await?;
 
-            if matches!(
-                tui_state.application_state,
-                ApplicationState::ShowingSettings
-            ) {
-                tui_components.settings_menu.tick();
+            match tui_state.application_state {
+                ApplicationState::ShowingSettings => tui_components.settings_menu.tick(),
+                ApplicationState::RunningTimer => tui_state.timer.tick(),
+                ApplicationState::RunningPomodoro => tui_state.pomodoro.tick(),
+                ApplicationState::RunningStopwatch => {}
+                ApplicationState::ShowingHero
+                | ApplicationState::ShowingHelp
+                | ApplicationState::ShowingFirework
+                | ApplicationState::Finished
+                | ApplicationState::RunningClock => {}
             }
 
             if should_exit {
@@ -119,7 +124,7 @@ impl TuiRenderer {
             ApplicationState::RunningClock
             | ApplicationState::RunningPomodoro
             | ApplicationState::RunningTimer
-            | ApplicationState::RunningStopWatch => {
+            | ApplicationState::RunningStopwatch => {
                 render_clock_view(frame, state);
             }
             ApplicationState::ShowingHero => {
