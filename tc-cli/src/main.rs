@@ -33,39 +33,47 @@ struct Args {
 }
 
 pub fn setup_panic_hook() {
-    panic::set_hook(Box::new(|info| {
+    let default_hook = panic::take_hook();
+
+    panic::set_hook(Box::new(move |info| {
         ratatui::restore();
 
-        let Ok(mut file) = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open("crash.log")
-        else {
-            eprintln!("Panic occurred, but crash.log could not be opened.");
-            return;
-        };
+        #[cfg(debug_assertions)]
+        default_hook(info);
 
-        let backtrace = Backtrace::force_capture();
+        #[cfg(not(debug_assertions))]
+        {
+            let Ok(mut file) = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open("crash.log")
+            else {
+                eprintln!("Panic occurred, but crash.log could not be opened.");
+                return;
+            };
 
-        let _ = writeln!(file, "\n========== APPLICATION CRASH ==========");
-        let _ = writeln!(file, "Time: {:?}", SystemTime::now());
-        let _ = writeln!(file, "Panic: {info}");
+            let backtrace = Backtrace::force_capture();
 
-        if let Some(location) = info.location() {
-            let _ = writeln!(
-                file,
-                "Location: {}:{}:{}",
-                location.file(),
-                location.line(),
-                location.column()
-            );
+            let _ = writeln!(file, "\n========== APPLICATION CRASH ==========");
+            let _ = writeln!(file, "Time: {:?}", SystemTime::now());
+            let _ = writeln!(file, "Panic: {info}");
+
+            if let Some(location) = info.location() {
+                let _ = writeln!(
+                    file,
+                    "Location: {}:{}:{}",
+                    location.file(),
+                    location.line(),
+                    location.column()
+                );
+            }
+
+            let _ = writeln!(file, "\nBacktrace:\n{backtrace}");
+            let _ = writeln!(file, "=======================================\n");
+            let _ = file.flush();
+
+            eprintln!("A crash occurred. See crash.log for details.");
         }
-
-        let _ = writeln!(file, "\nBacktrace:\n{backtrace}");
-        let _ = writeln!(file, "=======================================\n");
-        let _ = file.flush();
-
-        eprintln!("A crash occured. Thus crash.log generated");
     }));
 }
 

@@ -81,15 +81,15 @@ pub(crate) async fn handle_events(
 
 async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key: KeyEvent) {
     match state.application_state {
-        ApplicationState::RunningClock => handle_default_clock_keys(state, key, components),
+        ApplicationState::RunningClock
+        | ApplicationState::RunningPomodoro
+        | ApplicationState::RunningStopwatch => handle_clock_keys(state, key, components),
         ApplicationState::ShowingHero => handle_hero_keys(state, key, components),
         ApplicationState::ShowingSettings => {
             components.settings_menu.handle_setting_keys(key, state)
         }
         ApplicationState::RunningTimer => state.timer.handle_timer_keys(key),
         ApplicationState::ShowingHelp
-        | ApplicationState::RunningPomodoro
-        | ApplicationState::RunningStopwatch
         | ApplicationState::ShowingFirework
         | ApplicationState::Finished => {}
     }
@@ -226,11 +226,7 @@ fn handle_global_keys(
     }
 }
 
-fn handle_default_clock_keys(
-    state: &mut TuiState,
-    key_event: KeyEvent,
-    components: &mut TuiComponents,
-) {
+fn handle_clock_keys(state: &mut TuiState, key_event: KeyEvent, components: &mut TuiComponents) {
     match key_event.code {
         KeyCode::Esc => {
             state.application_state = ApplicationState::ShowingHero;
