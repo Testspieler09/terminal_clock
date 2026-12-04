@@ -13,7 +13,7 @@ use crate::{
         number_input::NumericValue,
         selectable_item::SelectableItem,
         selector::{SelectorState, SettingsSelector},
-        settings::{GeneralSetting, PomodoroSetting, Setting},
+        settings::{GeneralSetting, PomodoroSetting, Setting, TimerSetting},
         tui_action::{NumericOperation, TuiAction},
         tui_error::UpdateResult,
         tui_traits::TcWidget,
@@ -48,6 +48,14 @@ impl NumberSelector {
                     state.pomodoro.config.short_break_duration_min
                 }
             },
+            Setting::Timer(setting) => match setting {
+                TimerSetting::Hours => state.timer.config.hours as u64,
+                TimerSetting::Minutes => state.timer.config.minutes as u64,
+                TimerSetting::Seconds => state.timer.config.seconds as u64,
+            },
+            Setting::Stopwatch(setting) => match setting {
+                _ => todo!(),
+            },
             _ => unreachable!("resolve_number called for a non-number setting"),
         }
     }
@@ -57,7 +65,6 @@ impl NumberSelector {
             Setting::General(GeneralSetting::RefreshRate) => {
                 TuiAction::UpdateNumericValue(op, NumericValue::RefreshRate)
             }
-
             Setting::Pomodoro(setting) => match setting {
                 PomodoroSetting::TotalSessions => {
                     TuiAction::UpdateNumericValue(op, NumericValue::TotalSessions)
@@ -75,7 +82,16 @@ impl NumberSelector {
                     TuiAction::UpdateNumericValue(op, NumericValue::LongBreakDuration)
                 }
             },
-
+            Setting::Timer(setting) => match setting {
+                TimerSetting::Hours => TuiAction::UpdateNumericValue(op, NumericValue::TimerHours),
+                TimerSetting::Minutes => {
+                    TuiAction::UpdateNumericValue(op, NumericValue::TimerMinutes)
+                }
+                TimerSetting::Seconds => {
+                    TuiAction::UpdateNumericValue(op, NumericValue::TimerSeconds)
+                }
+            },
+            Setting::Stopwatch(_) => todo!(),
             _ => unreachable!("get_corresponding_action called for a non-number setting"),
         }
     }

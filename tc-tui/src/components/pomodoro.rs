@@ -1,8 +1,6 @@
 use chrono::{DateTime, Local, Timelike};
 use tokio::time::{Duration, Instant};
 
-use crate::tui_models::application::ApplicationState;
-
 #[derive(PartialEq, Eq)]
 enum PomodoroPhase {
     NotStarted,
@@ -111,13 +109,6 @@ impl PomodoroTimer {
     }
 
     pub(crate) fn get_timestamp(&self) -> DateTime<Local> {
-        if matches!(
-            self.state.phase,
-            PomodoroPhase::NotStarted | PomodoroPhase::Finished
-        ) {
-            unreachable!("get_timestamp was called without the pomodoro timer active.");
-        }
-
         let hours = self.state.remaining_secs / 3600;
         let minutes = (self.state.remaining_secs % 3600) / 60;
         let seconds = self.state.remaining_secs % 60;

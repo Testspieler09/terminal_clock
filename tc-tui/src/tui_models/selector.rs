@@ -79,7 +79,9 @@ impl Selector {
                 .map(|(i, _quote)| SelectableItem::Quote(Some(i as u16)))
                 .chain(std::iter::once(SelectableItem::Quote(None)))
                 .collect(),
-            _ => unreachable!(),
+            _ => unreachable!(
+                "Every setting selector should be registered here if they use the carousel selector type."
+            ),
         }
     }
 

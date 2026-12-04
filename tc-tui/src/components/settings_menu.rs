@@ -18,7 +18,10 @@ use crate::{
     tui_models::{
         selector::{Selector, SelectorState, SettingsSelector},
         settings::Setting,
-        tui_constants::{COLOR_TAB_CONFIG, GENERAL_TAB_CONFIG, POMODORO_TAB_CONFIG},
+        tui_constants::{
+            COLOR_TAB_CONFIG, GENERAL_TAB_CONFIG, POMODORO_TAB_CONFIG, STOPWATCH_TAB_CONFIG,
+            TIMER_TAB_CONFIG,
+        },
         tui_traits::{Dimensions, TcWidget},
     },
 };
@@ -37,6 +40,8 @@ enum PrimitiveTabNavigationOperation {
 pub(crate) enum SettingsTab {
     General(u16),
     Pomodoro(u16),
+    Timer(u16),
+    Stopwatch(u16),
     Color(u16),
 }
 
@@ -52,6 +57,8 @@ impl PartialEq for SettingsTab {
             (self, other),
             (Self::General(_), Self::General(_))
                 | (Self::Pomodoro(_), Self::Pomodoro(_))
+                | (Self::Timer(_), Self::Timer(_))
+                | (Self::Stopwatch(_), Self::Stopwatch(_))
                 | (Self::Color(_), Self::Color(_))
         )
     }
@@ -63,6 +70,8 @@ pub(crate) struct SettingMenu {
     /// All the selectors for the options available to the user
     general_tab_selectors: Vec<Selector>,
     pomodoro_tab_selectors: Vec<Selector>,
+    timer_tab_selectors: Vec<Selector>,
+    stopwatch_tab_selectors: Vec<Selector>,
     color_tab_selectors: Vec<Selector>,
 
     /// Needed for the navigation
@@ -94,6 +103,18 @@ impl SettingMenu {
                 Selector::create_selector_from_setting(config.setting, SelectorState::Inactive)
             })
             .collect();
+        let timer_tab_selectors: Vec<Selector> = TIMER_TAB_CONFIG
+            .iter()
+            .map(|config| {
+                Selector::create_selector_from_setting(config.setting, SelectorState::Inactive)
+            })
+            .collect();
+        let stopwatch_tab_selectors: Vec<Selector> = STOPWATCH_TAB_CONFIG
+            .iter()
+            .map(|config| {
+                Selector::create_selector_from_setting(config.setting, SelectorState::Inactive)
+            })
+            .collect();
         let color_tab_selectors: Vec<Selector> = COLOR_TAB_CONFIG
             .iter()
             .map(|config| {
@@ -105,6 +126,8 @@ impl SettingMenu {
             current_tab: SettingsTab::default(),
             general_tab_selectors,
             pomodoro_tab_selectors,
+            timer_tab_selectors,
+            stopwatch_tab_selectors,
             color_tab_selectors,
             called_from_hero: false,
             height: 40u16,
@@ -122,6 +145,12 @@ impl SettingMenu {
                 .get(idx as usize)
                 .map(|c| c.description.join("\n")),
             SettingsTab::Pomodoro(idx) => POMODORO_TAB_CONFIG
+                .get(idx as usize)
+                .map(|c| c.description.join("\n")),
+            SettingsTab::Timer(idx) => TIMER_TAB_CONFIG
+                .get(idx as usize)
+                .map(|c| c.description.join("\n")),
+            SettingsTab::Stopwatch(idx) => STOPWATCH_TAB_CONFIG
                 .get(idx as usize)
                 .map(|c| c.description.join("\n")),
             SettingsTab::Color(idx) => COLOR_TAB_CONFIG
@@ -143,6 +172,8 @@ impl SettingMenu {
         match self.current_tab {
             SettingsTab::General(_) => self.general_tab_selectors[0].set_to_active(),
             SettingsTab::Pomodoro(_) => self.pomodoro_tab_selectors[0].set_to_active(),
+            SettingsTab::Timer(_) => self.timer_tab_selectors[0].set_to_active(),
+            SettingsTab::Stopwatch(_) => self.stopwatch_tab_selectors[0].set_to_active(),
             SettingsTab::Color(_) => self.color_tab_selectors[0].set_to_active(),
         };
 
@@ -196,6 +227,20 @@ impl SettingMenu {
 
                 SettingsTab::Pomodoro(new_idx)
             }
+            SettingsTab::Timer(option_idx) => {
+                self.timer_tab_selectors[option_idx as usize].set_to_inactive();
+                let new_idx = Self::update_index(option_idx, operation, TIMER_TAB_CONFIG.len());
+                self.timer_tab_selectors[new_idx as usize].set_to_active();
+
+                SettingsTab::Timer(new_idx)
+            }
+            SettingsTab::Stopwatch(option_idx) => {
+                self.stopwatch_tab_selectors[option_idx as usize].set_to_inactive();
+                let new_idx = Self::update_index(option_idx, operation, STOPWATCH_TAB_CONFIG.len());
+                self.stopwatch_tab_selectors[new_idx as usize].set_to_active();
+
+                SettingsTab::Stopwatch(new_idx)
+            }
             SettingsTab::Color(option_idx) => {
                 self.color_tab_selectors[option_idx as usize].set_to_inactive();
                 let new_idx = Self::update_index(option_idx, operation, COLOR_TAB_CONFIG.len());
@@ -235,6 +280,8 @@ impl SettingMenu {
         match self.current_tab {
             SettingsTab::General(idx) => self.general_tab_selectors[idx as usize].tick(),
             SettingsTab::Pomodoro(idx) => self.pomodoro_tab_selectors[idx as usize].tick(),
+            SettingsTab::Timer(idx) => self.timer_tab_selectors[idx as usize].tick(),
+            SettingsTab::Stopwatch(idx) => self.stopwatch_tab_selectors[idx as usize].tick(),
             SettingsTab::Color(idx) => self.color_tab_selectors[idx as usize].tick(),
         }
     }
@@ -258,6 +305,14 @@ impl SettingMenu {
                 &self.pomodoro_tab_selectors,
                 selected_idx,
                 POMODORO_TAB_CONFIG,
+            ),
+            SettingsTab::Timer(selected_idx) => {
+                (&self.timer_tab_selectors, selected_idx, TIMER_TAB_CONFIG)
+            }
+            SettingsTab::Stopwatch(selected_idx) => (
+                &self.stopwatch_tab_selectors,
+                selected_idx,
+                STOPWATCH_TAB_CONFIG,
             ),
             SettingsTab::Color(selected_idx) => {
                 (&self.color_tab_selectors, selected_idx, COLOR_TAB_CONFIG)
@@ -305,7 +360,9 @@ impl SettingMenu {
             KeyCode::BackTab => self.prev_tab(),
             KeyCode::Char('1') => self.display_tab(SettingsTab::General(0)),
             KeyCode::Char('2') => self.display_tab(SettingsTab::Pomodoro(0)),
-            KeyCode::Char('3') => self.display_tab(SettingsTab::Color(0)),
+            KeyCode::Char('3') => self.display_tab(SettingsTab::Timer(0)),
+            KeyCode::Char('4') => self.display_tab(SettingsTab::Stopwatch(0)),
+            KeyCode::Char('5') => self.display_tab(SettingsTab::Color(0)),
             KeyCode::Char('s') => {
                 if self.was_called_from_hero() {
                     state.application_state = ApplicationState::ShowingHero;
@@ -321,6 +378,12 @@ impl SettingMenu {
                     }
                     SettingsTab::Pomodoro(idx) => {
                         self.pomodoro_tab_selectors[idx as usize].handle_keys(key_event)
+                    }
+                    SettingsTab::Timer(idx) => {
+                        self.timer_tab_selectors[idx as usize].handle_keys(key_event)
+                    }
+                    SettingsTab::Stopwatch(idx) => {
+                        self.stopwatch_tab_selectors[idx as usize].handle_keys(key_event)
                     }
                     SettingsTab::Color(idx) => {
                         self.color_tab_selectors[idx as usize].handle_keys(key_event)
@@ -377,7 +440,10 @@ impl TcWidget<'_> for &SettingMenu {
         ])
         .areas(area);
 
+        // TODO: make this automatic instead of manual or add a static assert
         let header_layout = Layout::horizontal([
+            Constraint::Fill(1),
+            Constraint::Fill(1),
             Constraint::Fill(1),
             Constraint::Fill(1),
             Constraint::Fill(1),

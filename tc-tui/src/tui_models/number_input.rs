@@ -1,11 +1,20 @@
 #[derive(Clone, Copy)]
 pub(crate) enum NumericValue {
+    // General
     RefreshRate,
+
+    // Pomodoro
     TotalSessions,
     SessionsBeforeLongBreak,
     WorkDuration,
     ShortBreakDuration,
     LongBreakDuration,
+
+    // Timer
+    TimerHours,
+    TimerMinutes,
+    TimerSeconds,
+    // Stopwatch
 }
 
 impl NumericValue {
@@ -14,7 +23,6 @@ impl NumericValue {
             Self::RefreshRate => NumberSelectorConfig {
                 preset_interval: 100,
                 upper_clamp: 2000,
-                fallback: 500,
             },
             Self::WorkDuration
             | Self::ShortBreakDuration
@@ -23,7 +31,18 @@ impl NumericValue {
             | Self::TotalSessions => NumberSelectorConfig {
                 preset_interval: 1,
                 upper_clamp: 50,
-                fallback: 8,
+            },
+            NumericValue::TimerHours => NumberSelectorConfig {
+                preset_interval: 1,
+                upper_clamp: 24,
+            },
+            NumericValue::TimerMinutes => NumberSelectorConfig {
+                preset_interval: 1,
+                upper_clamp: 59,
+            },
+            NumericValue::TimerSeconds => NumberSelectorConfig {
+                preset_interval: 1,
+                upper_clamp: 59,
             },
         }
     }
@@ -32,5 +51,4 @@ impl NumericValue {
 pub(crate) struct NumberSelectorConfig {
     pub preset_interval: u16,
     pub upper_clamp: u64,
-    pub fallback: u32,
 }

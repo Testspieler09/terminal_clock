@@ -4,6 +4,7 @@ target
 .github
 .gitignore
 *.txt
+*.log
 README.md
 prek.toml
 rust-toolchain.toml

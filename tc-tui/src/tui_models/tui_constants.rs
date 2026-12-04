@@ -80,6 +80,51 @@ pub const POMODORO_TAB_CONFIG: &'static [SelectorConfig<'static>] = &[
     },
 ];
 
+pub const TIMER_TAB_CONFIG: &'static [SelectorConfig<'static>] = &[
+    SelectorConfig {
+        setting: Setting::Hours,
+        description: &["The number of hours the timer should count down from"],
+    },
+    SelectorConfig {
+        setting: Setting::Minutes,
+        description: &["The number of minutes the timer should count down from"],
+    },
+    SelectorConfig {
+        setting: Setting::Seconds,
+        description: &["The number of seconds the timer should count down from"],
+    },
+    // SelectorConfig {
+    //     setting: Setting::AlarmPath,
+    //     description: &[
+    //         "The path to the audio file played when the timer finishes.\n
+    //         If empty i.e. `\"\"` terminal clock will try to play the default terminal bell instead.",
+    //     ],
+    // },
+];
+
+pub const STOPWATCH_TAB_CONFIG: &'static [SelectorConfig<'static>] = &[
+    SelectorConfig {
+        setting: Setting::TotalSessions,
+        description: &["The total number of Pomodoro sessions"],
+    },
+    SelectorConfig {
+        setting: Setting::SessionsBeforeLongBreak,
+        description: &["The number of sessions to complete before taking a long break"],
+    },
+    SelectorConfig {
+        setting: Setting::WorkDuration,
+        description: &["Duration of each focused work session (in minutes)"],
+    },
+    SelectorConfig {
+        setting: Setting::ShortBreakDuration,
+        description: &["Duration of a short break between work sessions (in minutes)"],
+    },
+    SelectorConfig {
+        setting: Setting::LongBreakDuration,
+        description: &["Duration of a long break after multiple sessions (in minutes)"],
+    },
+];
+
 pub const COLOR_TAB_CONFIG: &'static [SelectorConfig<'static>] = &[
     SelectorConfig {
         setting: Setting::ColorTheme,

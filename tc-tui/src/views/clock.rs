@@ -1,5 +1,10 @@
 use chrono::{DateTime, Local};
-use ratatui::{Frame, layout::Rect, prelude::Constraint};
+use ratatui::{
+    Frame,
+    layout::Rect,
+    prelude::{Constraint, Widget},
+    text::Span,
+};
 use tc_models::{clock::ClockBehaviour, quote::Quote};
 
 use crate::{
@@ -17,16 +22,16 @@ enum SubSectionWidget<'a> {
     Default(&'a Quote),
     Pomodoro,
     Timer,
-    StopWatch,
+    Stopwatch,
 }
 
 impl<'a> TcWidget<'a> for SubSectionWidget<'a> {
     fn render(self, area: Rect, buf: &mut ratatui::prelude::Buffer, state: &'a TuiState) {
         match self {
             SubSectionWidget::Default(quote) => quote.render(area, buf, state),
-            SubSectionWidget::Pomodoro => todo!(),
-            SubSectionWidget::Timer => todo!(),
-            SubSectionWidget::StopWatch => todo!(),
+            SubSectionWidget::Pomodoro => Span::from("pomodoro view").render(area, buf),
+            SubSectionWidget::Timer => Span::from("timer view").render(area, buf),
+            SubSectionWidget::Stopwatch => Span::from("stopwatch view").render(area, buf),
         }
     }
 }
@@ -57,9 +62,9 @@ fn get_subsection_ctx<'a>(
                 (SubSectionWidget::Default(quote), quote_area, overflows)
             })
         }
-        ApplicationState::RunningTimer => None,
-        ApplicationState::RunningPomodoro => None,
-        ApplicationState::RunningStopwatch => None,
+        ApplicationState::RunningPomodoro => Some((SubSectionWidget::Pomodoro, frame.area(), false)),
+        ApplicationState::RunningTimer => Some((SubSectionWidget::Timer, frame.area(), false)),
+        ApplicationState::RunningStopwatch => Some((SubSectionWidget::Stopwatch, frame.area(), false)),
         ApplicationState::ShowingHero
         | ApplicationState::ShowingHelp
         | ApplicationState::ShowingSettings

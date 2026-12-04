@@ -83,12 +83,27 @@ async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key:
     match state.application_state {
         ApplicationState::RunningClock
         | ApplicationState::RunningPomodoro
-        | ApplicationState::RunningStopwatch => handle_clock_keys(state, key, components),
+        | ApplicationState::RunningTimer
+        | ApplicationState::RunningStopwatch => {
+            // TODO: try to merge this with global handle keys and then dispatch like before
+            if handle_global_clock_keys(state, key, components).is_continue() {
+                match state.application_state {
+                    ApplicationState::RunningPomodoro => {} /*state.pomodoro.handle_pomodoro_keys(key)*/,
+                    ApplicationState::RunningTimer => state.timer.handle_timer_keys(key),
+                    ApplicationState::RunningStopwatch => {} /*state.stopwatch.handle_stopwatch_keys(key)*/,
+                    ApplicationState::RunningClock
+                    | ApplicationState::ShowingHero
+                    | ApplicationState::ShowingHelp
+                    | ApplicationState::ShowingSettings
+                    | ApplicationState::ShowingFirework
+                    | ApplicationState::Finished => {}
+                }
+            }
+        }
         ApplicationState::ShowingHero => handle_hero_keys(state, key, components),
         ApplicationState::ShowingSettings => {
             components.settings_menu.handle_setting_keys(key, state)
         }
-        ApplicationState::RunningTimer => state.timer.handle_timer_keys(key),
         ApplicationState::ShowingHelp
         | ApplicationState::ShowingFirework
         | ApplicationState::Finished => {}
@@ -108,6 +123,9 @@ pub(crate) fn process_settings_action(state: &mut TuiState, action: &TuiAction) 
                 NumericValue::WorkDuration => state.pomodoro.config.work_duration_min,
                 NumericValue::ShortBreakDuration => state.pomodoro.config.short_break_duration_min,
                 NumericValue::LongBreakDuration => state.pomodoro.config.long_break_duration_min,
+                NumericValue::TimerHours => state.timer.config.hours as u64,
+                NumericValue::TimerMinutes => state.timer.config.minutes as u64,
+                NumericValue::TimerSeconds => state.timer.config.seconds as u64,
             };
 
             let new_value = match operation {
@@ -132,6 +150,9 @@ pub(crate) fn process_settings_action(state: &mut TuiState, action: &TuiAction) 
                 NumericValue::LongBreakDuration => {
                     state.pomodoro.config.long_break_duration_min = new_value
                 }
+                NumericValue::TimerHours => state.timer.config.hours = new_value as u32,
+                NumericValue::TimerMinutes => state.timer.config.minutes = new_value as u32,
+                NumericValue::TimerSeconds => state.timer.config.seconds = new_value as u32,
             };
         }
         TuiAction::ClockFace(new_clock_face_idx) => {
@@ -155,6 +176,8 @@ fn handle_global_keys(
     match key_event.code {
         KeyCode::Esc | KeyCode::Char('q') => match state.application_state {
             ApplicationState::ShowingHero => {
+                // TODO: this was correct before but now i need to save which clockface was
+                // displayed last
                 state.application_state = ApplicationState::RunningClock;
                 ControlFlow::Break(())
             }
@@ -197,6 +220,8 @@ fn handle_global_keys(
         // T for theme?! then use p and n to do previous and next
         //
         // It could also make sense to fzf a specific one by name or similar
+
+        // TODO: i need to reset the timer, stopwatch and pomodoro on switch
         KeyCode::Char('{') => {
             state.application_state = state.application_state.prev_clock_state();
             ControlFlow::Break(())
@@ -226,20 +251,27 @@ fn handle_global_keys(
     }
 }
 
-fn handle_clock_keys(state: &mut TuiState, key_event: KeyEvent, components: &mut TuiComponents) {
+fn handle_global_clock_keys(
+    state: &mut TuiState,
+    key_event: KeyEvent,
+    components: &mut TuiComponents,
+) -> ControlFlow<()> {
     match key_event.code {
         KeyCode::Esc => {
             state.application_state = ApplicationState::ShowingHero;
+            ControlFlow::Break(())
         }
         KeyCode::Char('?') | KeyCode::Char('h') => {
             components.help_box.set_called_from_hero(false);
             state.application_state = ApplicationState::ShowingHelp;
+            ControlFlow::Break(())
         }
         KeyCode::Char('s') => {
             components.settings_menu.set_called_from_hero(false);
             state.application_state = ApplicationState::ShowingSettings;
+            ControlFlow::Break(())
         }
-        _ => {}
+        _ => ControlFlow::Continue(()),
     }
 }
 

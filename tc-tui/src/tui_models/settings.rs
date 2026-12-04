@@ -12,6 +12,8 @@ use crate::tui_models::{selector::SelectorType, tui_traits::GetSelectorType};
 pub(crate) enum Setting {
     General(GeneralSetting),
     Pomodoro(PomodoroSetting),
+    Timer(TimerSetting),
+    Stopwatch(StopwatchSetting),
     Color(ColorSetting),
 }
 
@@ -46,6 +48,21 @@ impl Setting {
     #[allow(non_upper_case_globals)]
     pub const LongBreakDuration: Self = Self::Pomodoro(PomodoroSetting::LongBreakDuration);
 
+    // Timer
+    #[allow(non_upper_case_globals)]
+    pub const Hours: Self = Self::Timer(TimerSetting::Hours);
+
+    #[allow(non_upper_case_globals)]
+    pub const Minutes: Self = Self::Timer(TimerSetting::Minutes);
+
+    #[allow(non_upper_case_globals)]
+    pub const Seconds: Self = Self::Timer(TimerSetting::Seconds);
+
+    // #[allow(non_upper_case_globals)]
+    // pub const AlarmPath: Self = Self::Timer(TimerSetting::AlarmPath);
+
+    // Stopwatch
+
     // Color
     #[allow(non_upper_case_globals)]
     pub const ColorTheme: Self = Self::Color(ColorSetting::ColorTheme);
@@ -69,6 +86,8 @@ impl Setting {
         match self {
             Self::General(setting) => setting.as_ref(),
             Self::Pomodoro(setting) => setting.as_ref(),
+            Self::Timer(setting) => setting.as_ref(),
+            Self::Stopwatch(setting) => setting.as_ref(),
             Self::Color(setting) => setting.as_ref(),
         }
     }
@@ -79,6 +98,8 @@ impl GetSelectorType for Setting {
         match self {
             Setting::General(setting) => setting.selector_type(),
             Setting::Pomodoro(setting) => setting.selector_type(),
+            Setting::Timer(setting) => setting.selector_type(),
+            Setting::Stopwatch(setting) => setting.selector_type(),
             Setting::Color(setting) => setting.selector_type(),
         }
     }
@@ -136,6 +157,70 @@ impl From<PomodoroSetting> for Setting {
 }
 
 impl GetSelectorType for PomodoroSetting {
+    fn selector_type(self) -> SelectorType {
+        match self {
+            Self::TotalSessions
+            | Self::SessionsBeforeLongBreak
+            | Self::WorkDuration
+            | Self::ShortBreakDuration
+            | Self::LongBreakDuration => SelectorType::Number,
+        }
+    }
+}
+
+#[derive(AsRefStr, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TimerSetting {
+    // Timer
+    #[strum(serialize = "Hours")]
+    Hours,
+    #[strum(serialize = "Minutes")]
+    Minutes,
+    #[strum(serialize = "Seconds")]
+    Seconds,
+    // #[strum(serialize = "Alarm Path")]
+    // AlarmPath,
+}
+
+impl From<TimerSetting> for Setting {
+    fn from(value: TimerSetting) -> Self {
+        Self::Timer(value)
+    }
+}
+
+impl GetSelectorType for TimerSetting {
+    fn selector_type(self) -> SelectorType {
+        match self {
+            TimerSetting::Hours | TimerSetting::Minutes | TimerSetting::Seconds => {
+                SelectorType::Number
+            } // TimerSetting::AlarmPath => SelectorType::Carousel, // TODO: change this to none /
+              // disabled / just do not show
+              // it?
+        }
+    }
+}
+
+#[derive(AsRefStr, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StopwatchSetting {
+    // Timer
+    #[strum(serialize = "/")]
+    TotalSessions,
+    #[strum(serialize = "/")]
+    SessionsBeforeLongBreak,
+    #[strum(serialize = "/")]
+    WorkDuration,
+    #[strum(serialize = "/")]
+    ShortBreakDuration,
+    #[strum(serialize = "/")]
+    LongBreakDuration,
+}
+
+impl From<StopwatchSetting> for Setting {
+    fn from(value: StopwatchSetting) -> Self {
+        Self::Stopwatch(value)
+    }
+}
+
+impl GetSelectorType for StopwatchSetting {
     fn selector_type(self) -> SelectorType {
         match self {
             Self::TotalSessions
