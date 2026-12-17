@@ -62,6 +62,7 @@ impl TuiAssets {
 
 pub struct TuiState {
     pub application_state: ApplicationState,
+    pub previous_state: Option<ApplicationState>,
     pub action_tx: UnboundedSender<TuiAction>,
     pub action_rx: UnboundedReceiver<TuiAction>,
     pub color_theme_idx: u16,
@@ -74,6 +75,42 @@ pub struct TuiState {
     pub needed_width: u16,
     pub needed_height: u16,
     pub events: EventStream,
+}
+
+impl TuiState {
+    /// Transition into the [`ApplicationState`] provided and save the last state
+    /// for returning to it.
+    ///
+    /// E.g. if we open the settings from the hero we want to jump back to
+    /// the hero overlay opn closing the settings menu and not the clock.
+    pub fn enter_overlay(&mut self, overlay: ApplicationState) {
+        self.previous_state = Some(self.application_state);
+        self.application_state = overlay;
+    }
+
+    /// Load the overlay the user came from.
+    /// This is not a call stack but just one value saved in
+    /// [`previous_state`] defaulting to [`ApplicationState::RunningClock`]
+    /// if the [`previous_state`] is [`None`]
+    pub fn exit_overlay(&mut self) {
+        self.application_state = self
+            .previous_state
+            .take()
+            .unwrap_or(ApplicationState::RunningClock);
+    }
+
+    pub fn switch_clock_mode(&mut self, next: ApplicationState) {
+        // TODO: comment in when implemented
+        // and do a match, as not every clock needs to be reset?! but this needs to be checked.
+        // does a clock stop or should it when the user enters an overlay probably not.
+        // This should only happen when the settings changed, so it is in the event handler
+        // not part or the key events
+
+        // self.timer.reset();
+        // self.stopwatch.reset();
+        // self.pomodoro.reset();
+        self.application_state = next;
+    }
 }
 
 pub(crate) struct TuiComponents {

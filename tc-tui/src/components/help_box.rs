@@ -20,7 +20,6 @@ use crate::{
 pub(crate) struct HelpBox {
     height: u16,
     width: u16,
-    called_from_hero: bool,
 }
 
 impl HelpBox {
@@ -32,16 +31,7 @@ impl HelpBox {
                 .map(|pair| pair[0].len() + pair[1].len() + 15)
                 .max()
                 .unwrap() as u16,
-            called_from_hero: false,
         }
-    }
-
-    pub fn set_called_from_hero(&mut self, was_called_from_hero: bool) {
-        self.called_from_hero = was_called_from_hero;
-    }
-
-    pub fn was_called_from_hero(&self) -> bool {
-        self.called_from_hero
     }
 }
 

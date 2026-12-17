@@ -4,6 +4,26 @@ use ratatui::style::Color;
 
 use crate::{components::settings_menu::SelectorConfig, tui_models::settings::Setting};
 
+/// Matches any [`SelectorType`] variant that requires continuous animation ticks.
+///
+/// Centralizes animated selector variants into a single pattern so call sites (such as
+/// [`matches!`] checks or `match` arms) do not need to be updated when new animated
+/// selector types are added.
+///
+/// # Examples
+///
+/// ```ignore
+/// if matches!(selector_type, animated_selector_pat!()) {
+///     // advance animation frame
+/// }
+/// ```
+#[macro_export]
+macro_rules! animated_selector_pat {
+    () => {
+        SelectorType::Carousel
+    };
+}
+
 pub const FULL_LOGO: &str = concat!(
     "████████╗ ██████╗\n",
     "╚══██╔══╝██╔════╝\n",

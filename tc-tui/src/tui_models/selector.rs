@@ -21,6 +21,19 @@ use crate::{
     },
 };
 
+pub(crate) trait SettingsSelector {
+    fn handle_keys(&mut self, key_event: KeyEvent) -> Option<TuiAction>;
+    fn set_to_active(&mut self);
+    fn set_to_inactive(&mut self);
+    #[expect(dead_code, reason = "Currently no selector uses the disabled state")]
+    fn set_to_disabled(&mut self);
+    #[expect(
+        dead_code,
+        reason = "Currently some settingsselector are only aesthetic and will not update the underlying value."
+    )]
+    fn update_current_selection(&mut self, selection: SelectableItem) -> UpdateResult<()>;
+}
+
 #[derive(PartialEq, Eq)]
 pub(crate) enum SelectorState {
     Active,
@@ -36,17 +49,20 @@ pub(crate) enum SelectorType {
     Number,
 }
 
-pub(crate) trait SettingsSelector {
-    fn handle_keys(&mut self, key_event: KeyEvent) -> Option<TuiAction>;
-    fn set_to_active(&mut self);
-    fn set_to_inactive(&mut self);
-    #[expect(dead_code, reason = "Currently no selector uses the disabled state")]
-    fn set_to_disabled(&mut self);
-    #[expect(
-        dead_code,
-        reason = "Currently some settingsselector are only aesthetic and will not update the underlying value."
-    )]
-    fn update_current_selection(&mut self, selection: SelectableItem) -> UpdateResult<()>;
+impl From<&Selector> for SelectorType {
+    fn from(selector: &Selector) -> Self {
+        match selector {
+            Selector::Carousel(_) => SelectorType::Carousel,
+            Selector::Color(_) => SelectorType::Color,
+            Selector::Number(_) => SelectorType::Number,
+        }
+    }
+}
+
+pub(crate) enum Selector {
+    Carousel(CarouselSelector),
+    Color(ColorSelector),
+    Number(NumberSelector),
 }
 
 impl Selector {
@@ -155,10 +171,4 @@ impl TcWidget<'_> for &Selector {
             Selector::Number(selector) => selector.render(area, buf, state),
         }
     }
-}
-
-pub(crate) enum Selector {
-    Carousel(CarouselSelector),
-    Color(ColorSelector),
-    Number(NumberSelector),
 }

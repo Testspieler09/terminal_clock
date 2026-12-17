@@ -73,6 +73,9 @@ impl FireworksAnimation {
     // Trigger window: Dec 31 23:59:55 -> Jan 1 00:00:05
     pub fn pending_trigger(&self, now: DateTime<Local>) -> Option<i32> {
         // NOTE: this is a setup for testing the fireworks
+        // I want to leave this in even for production as an 🥚 to the 🥚.
+        //
+        // So if you found this you dug really deep into this mess 🎉.
         let force = std::env::var_os("TC_FORCE_FIREWORKS").is_some();
         let year = if force {
             now.year()

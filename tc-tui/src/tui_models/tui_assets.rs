@@ -49,6 +49,7 @@ impl TuiAssets {
 
         TuiState {
             application_state: ApplicationState::RunningClock,
+            previous_state: None,
             clock_state: ClockState {
                 clock_face_idx,
                 clock_time_fmt,

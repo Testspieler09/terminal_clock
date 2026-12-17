@@ -1,6 +1,7 @@
 use std::ops::ControlFlow;
 
 use chrono::Local;
+use crossterm::event::MouseEvent;
 use futures::StreamExt;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent};
 use tokio::{
@@ -20,6 +21,21 @@ use crate::{
     },
 };
 
+// -- Public controller endpoint
+
+/// This function will handle all sorts of events.
+/// Namely:
+/// - Message Queue / TuiActions
+/// - Key Inputs
+/// - Mouse Inputs
+///
+/// # Result
+///
+/// If the application reached the final state and thus should exit this
+/// function will return [`Ok(true)`].
+/// Otherwise if the events were handeled successfully and the application
+/// should not exit yet the return value is [`Ok(false)`].
+/// On every other case an [`Err(e)`] is returned.
 pub(crate) async fn handle_events(
     state: &mut TuiState,
     components: &mut TuiComponents,
@@ -28,13 +44,17 @@ pub(crate) async fn handle_events(
         return Ok(true);
     }
 
-    // FIX: I think this should be refactored, as it is to inversive regarding user config
-    //
     // Use a short poll timeout when settings are visible so the scroll
     // animation in carousel selectors can advance at its own pace.
     let tick = Duration::from_millis(match state.application_state {
         ApplicationState::ShowingFirework => FIREWORK_FRAME_MS,
-        ApplicationState::ShowingSettings => SETTINGS_MENU_TICK_MS,
+        ApplicationState::ShowingSettings => {
+            if components.settings_menu.is_animating() {
+                SETTINGS_MENU_TICK_MS
+            } else {
+                state.refresh_rate
+            }
+        }
         _ => state.refresh_rate,
     } as u64);
 
@@ -49,8 +69,7 @@ pub(crate) async fn handle_events(
                 Some(Ok(Event::Resize(w, h))) => {
                     process_settings_action(state, &TuiAction::UpdateFallback((w, h)));
                 }
-                // Some(Ok(Event::Mouse(_))) => should also be dispatched to dispatch key but
-                // rename the fn first
+                Some(Ok(Event::Mouse(mouse_event))) => dispatch_mouse_event(state, components, mouse_event).await,
                 Some(Ok(_)) => {}
                 Some(Err(e)) => return Err(e),
                 None => state.application_state = ApplicationState::Finished,
@@ -79,27 +98,14 @@ pub(crate) async fn handle_events(
     ))
 }
 
+// -- Everything related to Key(board) events
+
 async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key: KeyEvent) {
     match state.application_state {
         ApplicationState::RunningClock
         | ApplicationState::RunningPomodoro
         | ApplicationState::RunningTimer
-        | ApplicationState::RunningStopwatch => {
-            // TODO: try to merge this with global handle keys and then dispatch like before
-            if handle_global_clock_keys(state, key, components).is_continue() {
-                match state.application_state {
-                    ApplicationState::RunningPomodoro => {} /*state.pomodoro.handle_pomodoro_keys(key)*/,
-                    ApplicationState::RunningTimer => state.timer.handle_timer_keys(key),
-                    ApplicationState::RunningStopwatch => {} /*state.stopwatch.handle_stopwatch_keys(key)*/,
-                    ApplicationState::RunningClock
-                    | ApplicationState::ShowingHero
-                    | ApplicationState::ShowingHelp
-                    | ApplicationState::ShowingSettings
-                    | ApplicationState::ShowingFirework
-                    | ApplicationState::Finished => {}
-                }
-            }
-        }
+        | ApplicationState::RunningStopwatch => handle_global_clock_keys(state, key),
         ApplicationState::ShowingHero => handle_hero_keys(state, key, components),
         ApplicationState::ShowingSettings => {
             components.settings_menu.handle_setting_keys(key, state)
@@ -109,6 +115,130 @@ async fn dispatch_key(state: &mut TuiState, components: &mut TuiComponents, key:
         | ApplicationState::Finished => {}
     }
 }
+
+fn handle_global_keys(
+    state: &mut TuiState,
+    key_event: KeyEvent,
+    components: &mut TuiComponents,
+) -> ControlFlow<()> {
+    match key_event.code {
+        KeyCode::Esc | KeyCode::Char('q') => match state.application_state {
+            ApplicationState::ShowingHero
+            | ApplicationState::ShowingHelp
+            | ApplicationState::ShowingSettings => {
+                state.exit_overlay();
+                ControlFlow::Break(())
+            }
+            ApplicationState::RunningClock
+            | ApplicationState::RunningPomodoro
+            | ApplicationState::RunningTimer
+            | ApplicationState::RunningStopwatch => match key_event.code {
+                KeyCode::Char('q') => {
+                    state.application_state = ApplicationState::Finished;
+                    ControlFlow::Break(())
+                }
+                _ => ControlFlow::Continue(()),
+            },
+            ApplicationState::ShowingFirework => {
+                components.firework_animation.skip();
+                state.application_state = ApplicationState::Finished;
+                ControlFlow::Break(())
+            }
+            _ => ControlFlow::Continue(()),
+        },
+        // TODO: rework the keymap here, so it is cleaner, maybe first press C for clock and
+        // T for theme?! then use p and n to do previous and next
+        //
+        // It could also make sense to fzf a specific one by name or similar
+
+        // TODO: i need to reset the timer, stopwatch and pomodoro on switch
+        KeyCode::Char('{') => {
+            state.application_state = state.application_state.prev_clock_state();
+            ControlFlow::Break(())
+        }
+        KeyCode::Char('}') => {
+            state.application_state = state.application_state.next_clock_state();
+            ControlFlow::Break(())
+        }
+        KeyCode::Char('[') => {
+            let tui_assets = assets();
+            let themes_len = tui_assets.color_themes.len() as u16;
+            if themes_len > 0 {
+                state.color_theme_idx = (state.color_theme_idx + themes_len - 1) % themes_len;
+            }
+            ControlFlow::Break(())
+        }
+
+        KeyCode::Char(']') => {
+            let tui_assets = assets();
+            let themes_len = tui_assets.color_themes.len() as u16;
+            if themes_len > 0 {
+                state.color_theme_idx = (state.color_theme_idx + 1) % themes_len;
+            }
+            ControlFlow::Break(())
+        }
+        _ => ControlFlow::Continue(()),
+    }
+}
+
+fn handle_global_clock_keys(state: &mut TuiState, key_event: KeyEvent) {
+    match key_event.code {
+        KeyCode::Esc => {
+            state.enter_overlay(ApplicationState::ShowingHero);
+            return;
+        }
+        KeyCode::Char('?') | KeyCode::Char('h') => {
+            state.enter_overlay(ApplicationState::ShowingHelp);
+            return;
+        }
+        KeyCode::Char('s') => {
+            state.enter_overlay(ApplicationState::ShowingSettings);
+            return;
+        }
+        _ => {}
+    };
+
+    match state.application_state {
+        ApplicationState::RunningPomodoro => {} /*state.pomodoro.handle_pomodoro_keys(key)*/,
+        ApplicationState::RunningTimer => state.timer.handle_timer_keys(key_event),
+        ApplicationState::RunningStopwatch => {} /*state.stopwatch.handle_stopwatch_keys(key)*/,
+        ApplicationState::RunningClock
+        | ApplicationState::ShowingHero
+        | ApplicationState::ShowingHelp
+        | ApplicationState::ShowingSettings
+        | ApplicationState::ShowingFirework
+        | ApplicationState::Finished => {}
+    }
+}
+
+fn handle_hero_keys(state: &mut TuiState, key_event: KeyEvent, components: &mut TuiComponents) {
+    match key_event.code {
+        KeyCode::Char('j') | KeyCode::Down => components.hero.next_label(),
+        KeyCode::Char('k') | KeyCode::Up => components.hero.prev_label(),
+        KeyCode::Enter => match components.hero.active_label {
+            MenuLabel::Quit => state.application_state = ApplicationState::Finished,
+            MenuLabel::Help => {
+                state.enter_overlay(ApplicationState::ShowingHelp);
+            }
+            MenuLabel::Settings => {
+                state.enter_overlay(ApplicationState::ShowingSettings);
+            }
+        },
+        _ => {}
+    }
+}
+
+// -- Everything mouse related
+
+async fn dispatch_mouse_event(
+    state: &mut TuiState,
+    components: &mut TuiComponents,
+    mouse_event: MouseEvent,
+) {
+    todo!()
+}
+
+// -- Everything Message Queue related
 
 pub(crate) fn process_settings_action(state: &mut TuiState, action: &TuiAction) {
     match action {
@@ -165,131 +295,5 @@ pub(crate) fn process_settings_action(state: &mut TuiState, action: &TuiAction) 
             state.needed_width = *w;
             state.needed_height = *h;
         }
-    }
-}
-
-fn handle_global_keys(
-    state: &mut TuiState,
-    key_event: KeyEvent,
-    components: &mut TuiComponents,
-) -> ControlFlow<()> {
-    match key_event.code {
-        KeyCode::Esc | KeyCode::Char('q') => match state.application_state {
-            ApplicationState::ShowingHero => {
-                // TODO: this was correct before but now i need to save which clockface was
-                // displayed last
-                state.application_state = ApplicationState::RunningClock;
-                ControlFlow::Break(())
-            }
-            ApplicationState::ShowingHelp => {
-                if components.help_box.was_called_from_hero() {
-                    state.application_state = ApplicationState::ShowingHero;
-                } else {
-                    state.application_state = ApplicationState::RunningClock;
-                }
-                components.help_box.set_called_from_hero(false);
-                ControlFlow::Break(())
-            }
-            ApplicationState::ShowingSettings => {
-                if components.settings_menu.was_called_from_hero() {
-                    state.application_state = ApplicationState::ShowingHero;
-                } else {
-                    state.application_state = ApplicationState::RunningClock;
-                }
-                components.settings_menu.set_called_from_hero(false);
-                ControlFlow::Break(())
-            }
-            ApplicationState::RunningClock
-            | ApplicationState::RunningPomodoro
-            | ApplicationState::RunningTimer
-            | ApplicationState::RunningStopwatch => match key_event.code {
-                KeyCode::Char('q') => {
-                    state.application_state = ApplicationState::Finished;
-                    ControlFlow::Break(())
-                }
-                _ => ControlFlow::Continue(()),
-            },
-            ApplicationState::ShowingFirework => {
-                components.firework_animation.skip();
-                state.application_state = ApplicationState::Finished;
-                ControlFlow::Break(())
-            }
-            _ => ControlFlow::Continue(()),
-        },
-        // TODO: rework the keymap here, so it is cleaner, maybe first press C for clock and
-        // T for theme?! then use p and n to do previous and next
-        //
-        // It could also make sense to fzf a specific one by name or similar
-
-        // TODO: i need to reset the timer, stopwatch and pomodoro on switch
-        KeyCode::Char('{') => {
-            state.application_state = state.application_state.prev_clock_state();
-            ControlFlow::Break(())
-        }
-        KeyCode::Char('}') => {
-            state.application_state = state.application_state.next_clock_state();
-            ControlFlow::Break(())
-        }
-        KeyCode::Char('[') => {
-            let tui_assets = assets();
-            let themes_len = tui_assets.color_themes.len() as u16;
-            if themes_len > 0 {
-                state.color_theme_idx = (state.color_theme_idx + themes_len - 1) % themes_len;
-            }
-            ControlFlow::Break(())
-        }
-
-        KeyCode::Char(']') => {
-            let tui_assets = assets();
-            let themes_len = tui_assets.color_themes.len() as u16;
-            if themes_len > 0 {
-                state.color_theme_idx = (state.color_theme_idx + 1) % themes_len;
-            }
-            ControlFlow::Break(())
-        }
-        _ => ControlFlow::Continue(()),
-    }
-}
-
-fn handle_global_clock_keys(
-    state: &mut TuiState,
-    key_event: KeyEvent,
-    components: &mut TuiComponents,
-) -> ControlFlow<()> {
-    match key_event.code {
-        KeyCode::Esc => {
-            state.application_state = ApplicationState::ShowingHero;
-            ControlFlow::Break(())
-        }
-        KeyCode::Char('?') | KeyCode::Char('h') => {
-            components.help_box.set_called_from_hero(false);
-            state.application_state = ApplicationState::ShowingHelp;
-            ControlFlow::Break(())
-        }
-        KeyCode::Char('s') => {
-            components.settings_menu.set_called_from_hero(false);
-            state.application_state = ApplicationState::ShowingSettings;
-            ControlFlow::Break(())
-        }
-        _ => ControlFlow::Continue(()),
-    }
-}
-
-fn handle_hero_keys(state: &mut TuiState, key_event: KeyEvent, components: &mut TuiComponents) {
-    match key_event.code {
-        KeyCode::Char('j') | KeyCode::Down => components.hero.next_label(),
-        KeyCode::Char('k') | KeyCode::Up => components.hero.prev_label(),
-        KeyCode::Enter => match components.hero.active_label {
-            MenuLabel::Quit => state.application_state = ApplicationState::Finished,
-            MenuLabel::Help => {
-                components.help_box.set_called_from_hero(true);
-                state.application_state = ApplicationState::ShowingHelp;
-            }
-            MenuLabel::Settings => {
-                components.settings_menu.set_called_from_hero(true);
-                state.application_state = ApplicationState::ShowingSettings;
-            }
-        },
-        _ => {}
     }
 }

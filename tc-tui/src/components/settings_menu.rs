@@ -13,10 +13,10 @@ use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 use tc_models::color_theme::ThemeColor;
 
 use crate::{
-    ApplicationState, TuiState, assets,
+    TuiState, animated_selector_pat, assets,
     helpers::generate_title,
     tui_models::{
-        selector::{Selector, SelectorState, SettingsSelector},
+        selector::{Selector, SelectorState, SelectorType, SettingsSelector},
         settings::Setting,
         tui_constants::{
             COLOR_TAB_CONFIG, GENERAL_TAB_CONFIG, POMODORO_TAB_CONFIG, STOPWATCH_TAB_CONFIG,
@@ -74,9 +74,6 @@ pub(crate) struct SettingMenu {
     stopwatch_tab_selectors: Vec<Selector>,
     color_tab_selectors: Vec<Selector>,
 
-    /// Needed for the navigation
-    called_from_hero: bool,
-
     height: u16,
     width: u16,
 
@@ -129,7 +126,6 @@ impl SettingMenu {
             timer_tab_selectors,
             stopwatch_tab_selectors,
             color_tab_selectors,
-            called_from_hero: false,
             height: 40u16,
             width: 90u16,
             active_desc: String::new(),
@@ -137,6 +133,23 @@ impl SettingMenu {
 
         menu.update_active_description();
         menu
+    }
+
+    pub fn current_selector(&self) -> Option<&Selector> {
+        let (selectors, idx) = match self.current_tab {
+            SettingsTab::General(idx) => (&self.general_tab_selectors, idx),
+            SettingsTab::Pomodoro(idx) => (&self.pomodoro_tab_selectors, idx),
+            SettingsTab::Timer(idx) => (&self.timer_tab_selectors, idx),
+            SettingsTab::Stopwatch(idx) => (&self.stopwatch_tab_selectors, idx),
+            SettingsTab::Color(idx) => (&self.color_tab_selectors, idx),
+        };
+
+        selectors.get(idx as usize)
+    }
+
+    pub fn is_animating(&self) -> bool {
+        self.current_selector()
+            .is_some_and(|selector| matches!(selector.into(), animated_selector_pat!()))
     }
 
     fn update_active_description(&mut self) {
@@ -286,14 +299,6 @@ impl SettingMenu {
         }
     }
 
-    pub fn set_called_from_hero(&mut self, was_called_from_hero: bool) {
-        self.called_from_hero = was_called_from_hero;
-    }
-
-    pub fn was_called_from_hero(&self) -> bool {
-        self.called_from_hero
-    }
-
     fn render_tab(&self, lhs: Rect, rhs: Rect, buf: &mut Buffer, state: &TuiState) {
         let (selectors, idx, content) = match self.current_tab {
             SettingsTab::General(selected_idx) => (
@@ -363,14 +368,7 @@ impl SettingMenu {
             KeyCode::Char('3') => self.display_tab(SettingsTab::Timer(0)),
             KeyCode::Char('4') => self.display_tab(SettingsTab::Stopwatch(0)),
             KeyCode::Char('5') => self.display_tab(SettingsTab::Color(0)),
-            KeyCode::Char('s') => {
-                if self.was_called_from_hero() {
-                    state.application_state = ApplicationState::ShowingHero;
-                } else {
-                    state.application_state = ApplicationState::RunningClock;
-                }
-                self.set_called_from_hero(false);
-            }
+            KeyCode::Char('s') => state.exit_overlay(),
             _ => {
                 pending_action = match self.current_tab {
                     SettingsTab::General(idx) => {

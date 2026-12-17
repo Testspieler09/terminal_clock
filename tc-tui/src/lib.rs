@@ -1,32 +1,36 @@
-use ratatui::prelude::Widget;
 pub(crate) mod components;
 pub mod error;
 pub(crate) mod helpers;
 pub(crate) mod tui_models;
 pub(crate) mod views;
 
-use std::{path::PathBuf, sync::OnceLock};
+use std::{io::stdout, path::PathBuf, sync::OnceLock};
 
 pub use error::AppError;
-
-use crate::{components::fireworks::FireworksAnimation, tui_models::tui_action::TuiAction};
-pub(crate) type Result<T> = std::result::Result<T, AppError>;
-
 use ratatui::{
     DefaultTerminal, Frame,
+    crossterm::{
+        event::{DisableMouseCapture, EnableMouseCapture},
+        execute,
+    },
+    prelude::Widget,
     style::Style,
     widgets::{Block, BorderType},
 };
 use tc_models::color_theme::ThemeColor;
 
 use crate::{
+    components::fireworks::FireworksAnimation,
     tui_models::{
         application::ApplicationState,
         controller,
         tui::{TuiAssets, TuiComponents, TuiState},
+        tui_action::TuiAction,
     },
     views::clock::render_clock_view,
 };
+
+pub(crate) type Result<T> = std::result::Result<T, AppError>;
 
 static TUI_ASSETS: OnceLock<TuiAssets> = OnceLock::new();
 
@@ -39,9 +43,9 @@ pub struct TuiRenderer;
 impl TuiRenderer {
     /// Initializes the terminal UI, runs the main rendering loop, and restores the terminal state.
     ///
-    /// This async function sets up the terminal using the `ratatui` backend, calls the internal
-    /// [`Self::run`] method to execute the rendering loop, and ensures the terminal is properly
-    /// restored to its original state afterward, even if an error occurs.
+    /// This async function sets up the terminal using the `ratatui` backend with mouse capture
+    /// enabled, calls the internal [`Self::run`] method to execute the rendering loop, and ensures
+    /// the terminal is properly restored to its original state afterward, even if an error occurs.
     ///
     /// # Returns
     ///
@@ -49,10 +53,12 @@ impl TuiRenderer {
     ///
     /// # Errors
     ///
-    /// Returns an error if the rendering loop fails during execution.
+    /// Returns an error if enabling mouse capture fails or if the rendering loop fails during execution.
     pub async fn execute_renderer(config_path: Option<PathBuf>, refresh_rate: u16) -> Result<()> {
         let terminal = ratatui::init();
+        execute!(stdout(), EnableMouseCapture)?;
         let result = Self::run(terminal, config_path, refresh_rate).await;
+        let _ = execute!(stdout(), DisableMouseCapture);
         ratatui::restore();
         result
     }

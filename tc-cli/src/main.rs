@@ -1,9 +1,9 @@
-use std::{
-    backtrace::Backtrace, fs::OpenOptions, io::Write, panic, path::PathBuf, process,
-    time::SystemTime,
-};
+#[cfg(not(debug_assertions))]
+use std::{backtrace::Backtrace, fs::OpenOptions, io::Write, time::SystemTime};
+use std::{io::stdout, panic, path::PathBuf, process};
 
 use clap::Parser;
+use ratatui::crossterm::{event::DisableMouseCapture, execute};
 use tc_tui::TuiRenderer;
 
 /// A simple but fancy looking customizable terminal clock
@@ -36,6 +36,7 @@ pub fn setup_panic_hook() {
     let default_hook = panic::take_hook();
 
     panic::set_hook(Box::new(move |info| {
+        let _ = execute!(stdout(), DisableMouseCapture);
         ratatui::restore();
 
         #[cfg(debug_assertions)]
