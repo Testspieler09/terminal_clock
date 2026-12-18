@@ -58,7 +58,7 @@ impl TuiRenderer {
         let terminal = ratatui::init();
         execute!(stdout(), EnableMouseCapture)?;
         let result = Self::run(terminal, config_path, refresh_rate).await;
-        let _ = execute!(stdout(), DisableMouseCapture);
+        execute!(stdout(), DisableMouseCapture)?;
         ratatui::restore();
         result
     }

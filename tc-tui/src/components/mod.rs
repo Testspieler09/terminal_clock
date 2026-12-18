@@ -1,11 +1,13 @@
 pub(super) mod carousel_selector;
-pub(super) mod color_input_field;
+pub(super) mod color_selector;
 pub(super) mod fallback_terminal_too_small;
+pub(super) mod file_path_selector;
 pub(crate) mod fireworks;
+pub(super) mod global_overlay;
 pub(super) mod help_box;
 pub(super) mod hero;
 pub(super) mod logo;
-pub(super) mod number_input;
+pub(super) mod number_selector;
 pub(super) mod pomodoro;
 pub(super) mod quote;
 pub(super) mod settings_menu;

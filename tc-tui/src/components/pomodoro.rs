@@ -1,12 +1,19 @@
 use chrono::{DateTime, Local, Timelike};
+use crossterm::event::{KeyCode, KeyEvent};
 use tokio::time::{Duration, Instant};
 
 #[derive(PartialEq, Eq)]
 enum PomodoroPhase {
-    NotStarted,
     Work,
     ShortBreak,
     LongBreak,
+}
+
+#[derive(PartialEq, Eq)]
+enum PomodoroStatus {
+    NotStarted,
+    Running,
+    Paused,
     Finished,
 }
 
@@ -31,9 +38,10 @@ impl Default for PomodoroConfig {
 }
 
 struct PomodoroState {
-    pub session: u32,
-    pub phase: PomodoroPhase,
-    pub remaining_secs: u64,
+    session: u32,
+    phase: PomodoroPhase,
+    status: PomodoroStatus,
+    remaining_secs: u64,
 }
 
 pub struct PomodoroTimer {
@@ -55,14 +63,30 @@ impl PomodoroTimer {
             config,
             state: PomodoroState {
                 session: 1,
-                phase: PomodoroPhase::NotStarted,
+                phase: PomodoroPhase::Work,
+                status: PomodoroStatus::NotStarted,
                 remaining_secs: work_duration * 60,
             },
             last_tick: Instant::now(),
         }
     }
 
+    pub fn reset(&mut self) {
+        self.state.phase = PomodoroPhase::Work;
+        self.state.status = PomodoroStatus::NotStarted;
+        self.state.remaining_secs = self.config.work_duration_min * 60;
+        self.state.session = 1;
+    }
+
     pub fn tick(&mut self) {
+        if matches!(
+            self.state.status,
+            PomodoroStatus::NotStarted | PomodoroStatus::Paused | PomodoroStatus::Finished
+        ) {
+            self.last_tick = Instant::now();
+            return;
+        }
+
         let now = Instant::now();
         let elapsed = now.duration_since(self.last_tick);
 
@@ -82,7 +106,7 @@ impl PomodoroTimer {
         match self.state.phase {
             PomodoroPhase::Work => {
                 if self.state.session >= self.config.total_sessions {
-                    self.state.phase = PomodoroPhase::Finished;
+                    self.state.status = PomodoroStatus::Finished;
                 } else if self
                     .state
                     .session
@@ -98,13 +122,12 @@ impl PomodoroTimer {
             PomodoroPhase::ShortBreak | PomodoroPhase::LongBreak => {
                 self.state.session += 1;
                 if self.state.session > self.config.total_sessions {
-                    self.state.phase = PomodoroPhase::Finished;
+                    self.state.status = PomodoroStatus::Finished;
                 } else {
                     self.state.phase = PomodoroPhase::Work;
                     self.state.remaining_secs = self.config.work_duration_min * 60;
                 }
             }
-            PomodoroPhase::NotStarted | PomodoroPhase::Finished => {}
         }
     }
 
@@ -122,5 +145,26 @@ impl PomodoroTimer {
             .unwrap()
             .with_nanosecond(0)
             .unwrap()
+    }
+
+    fn toggle_phase(&mut self) {
+        match self.state.status {
+            PomodoroStatus::Running => self.state.status = PomodoroStatus::Paused,
+            PomodoroStatus::Paused | PomodoroStatus::NotStarted => {
+                self.state.status = PomodoroStatus::Running
+            }
+            PomodoroStatus::Finished => {
+                self.reset();
+                self.state.status = PomodoroStatus::Running;
+            }
+        }
+    }
+
+    pub fn handle_pomodoro_keys(&mut self, key_event: KeyEvent) {
+        match key_event.code {
+            KeyCode::Char(' ') | KeyCode::Pause => self.toggle_phase(),
+            KeyCode::Char('r') | KeyCode::Char('R') => self.reset(),
+            _ => {}
+        }
     }
 }

@@ -48,15 +48,7 @@ impl TuiAssets {
     }
 
     pub fn get_quote(&self, quote_idx: Option<u16>) -> Option<&Quote> {
-        if let Some(idx) = quote_idx {
-            Some(
-                self.quotes
-                    .get(idx as usize)
-                    .expect("The quote_idx should never be out of range"),
-            )
-        } else {
-            None
-        }
+        quote_idx.and_then(|idx| self.quotes.get(idx as usize))
     }
 }
 
@@ -99,17 +91,21 @@ impl TuiState {
             .unwrap_or(ApplicationState::RunningClock);
     }
 
-    pub fn switch_clock_mode(&mut self, next: ApplicationState) {
-        // TODO: comment in when implemented
-        // and do a match, as not every clock needs to be reset?! but this needs to be checked.
-        // does a clock stop or should it when the user enters an overlay probably not.
-        // This should only happen when the settings changed, so it is in the event handler
-        // not part or the key events
-
-        // self.timer.reset();
-        // self.stopwatch.reset();
-        // self.pomodoro.reset();
-        self.application_state = next;
+    /// This function should be called whenever the configuration of a clock gets updated
+    pub fn reset_clock(&mut self, clock: ApplicationState) {
+        match clock {
+            ApplicationState::RunningPomodoro => self.pomodoro.reset(),
+            ApplicationState::RunningTimer => self.timer.reset(),
+            ApplicationState::RunningStopwatch => {} /* self.stopwatch.reset() */,
+            ApplicationState::RunningClock
+            | ApplicationState::ShowingHero
+            | ApplicationState::ShowingHelp
+            | ApplicationState::ShowingSettings
+            | ApplicationState::ShowingFirework
+            | ApplicationState::Finished => unreachable!(
+                "The reset_clock function should only be called with a clock ApplicationState"
+            ),
+        }
     }
 }
 

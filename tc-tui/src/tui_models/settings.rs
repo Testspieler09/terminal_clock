@@ -58,8 +58,8 @@ impl Setting {
     #[allow(non_upper_case_globals)]
     pub const Seconds: Self = Self::Timer(TimerSetting::Seconds);
 
-    // #[allow(non_upper_case_globals)]
-    // pub const AlarmPath: Self = Self::Timer(TimerSetting::AlarmPath);
+    #[allow(non_upper_case_globals)]
+    pub const AlarmPath: Self = Self::Timer(TimerSetting::AlarmPath);
 
     // Stopwatch
 
@@ -177,8 +177,8 @@ pub(crate) enum TimerSetting {
     Minutes,
     #[strum(serialize = "Seconds")]
     Seconds,
-    // #[strum(serialize = "Alarm Path")]
-    // AlarmPath,
+    #[strum(serialize = "Alarm Path")]
+    AlarmPath,
 }
 
 impl From<TimerSetting> for Setting {
@@ -192,9 +192,8 @@ impl GetSelectorType for TimerSetting {
         match self {
             TimerSetting::Hours | TimerSetting::Minutes | TimerSetting::Seconds => {
                 SelectorType::Number
-            } // TimerSetting::AlarmPath => SelectorType::Carousel, // TODO: change this to none /
-              // disabled / just do not show
-              // it?
+            }
+            TimerSetting::AlarmPath => SelectorType::FilePath,
         }
     }
 }

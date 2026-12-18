@@ -10,12 +10,10 @@ use tc_models::color_theme::ThemeColor;
 use crate::{
     assets,
     tui_models::{
-        selectable_item::SelectableItem,
         selector::{SelectorState, SettingsSelector},
         settings::Setting,
         tui::TuiState,
         tui_action::TuiAction,
-        tui_error::UpdateResult,
         tui_traits::TcWidget,
     },
 };
@@ -74,14 +72,6 @@ impl SettingsSelector for ColorSelector {
     fn set_to_inactive(&mut self) {
         self.selector_state = SelectorState::Inactive;
     }
-
-    fn set_to_disabled(&mut self) {
-        self.selector_state = SelectorState::Disabled;
-    }
-
-    fn update_current_selection(&mut self, _selection: SelectableItem) -> UpdateResult<()> {
-        unreachable!("The ColorSelector will never update the current selection")
-    }
 }
 
 impl TcWidget<'_> for &ColorSelector {
@@ -92,10 +82,12 @@ impl TcWidget<'_> for &ColorSelector {
         let default_color = *theme.get(&ThemeColor::Foreground);
         let background_color = *theme.get(&ThemeColor::Background);
 
+        let default_style = Style::default().fg(default_color);
+
         let style = if self.selector_state == SelectorState::Active {
-            Style::default().fg(default_color).bg(highlight_color)
+            default_style.bg(highlight_color)
         } else {
-            Style::default().fg(default_color)
+            default_style
         };
 
         let [title_row_section, bottom_row_section] =
@@ -108,7 +100,7 @@ impl TcWidget<'_> for &ColorSelector {
         .areas(bottom_row_section);
 
         Line::from(vec![
-            Span::from(self.setting.as_ref()).style(Style::default().fg(default_color).bold()),
+            Span::from(self.setting.as_ref()).style(default_style.bold()),
         ])
         .alignment(Alignment::Center)
         .style(style)

@@ -8,15 +8,14 @@ use tc_models::clock::TimeFormat;
 use crate::{
     assets,
     components::{
-        carousel_selector::CarouselSelector, color_input_field::ColorSelector,
-        number_input::NumberSelector,
+        carousel_selector::CarouselSelector, color_selector::ColorSelector,
+        file_path_selector::FilePathSelector, number_selector::NumberSelector,
     },
     tui_models::{
         selectable_item::SelectableItem,
         settings::Setting,
         tui::TuiState,
         tui_action::TuiAction,
-        tui_error::{UpdateError, UpdateResult},
         tui_traits::{GetSelectorType, TcWidget},
     },
 };
@@ -25,21 +24,12 @@ pub(crate) trait SettingsSelector {
     fn handle_keys(&mut self, key_event: KeyEvent) -> Option<TuiAction>;
     fn set_to_active(&mut self);
     fn set_to_inactive(&mut self);
-    #[expect(dead_code, reason = "Currently no selector uses the disabled state")]
-    fn set_to_disabled(&mut self);
-    #[expect(
-        dead_code,
-        reason = "Currently some settingsselector are only aesthetic and will not update the underlying value."
-    )]
-    fn update_current_selection(&mut self, selection: SelectableItem) -> UpdateResult<()>;
 }
 
 #[derive(PartialEq, Eq)]
 pub(crate) enum SelectorState {
     Active,
     Inactive,
-    #[expect(dead_code, reason = "Currently no selector uses the disabled state")]
-    Disabled,
 }
 
 #[derive(PartialEq, Eq)]
@@ -47,6 +37,7 @@ pub(crate) enum SelectorType {
     Carousel,
     Color,
     Number,
+    FilePath,
 }
 
 impl From<&Selector> for SelectorType {
@@ -55,6 +46,7 @@ impl From<&Selector> for SelectorType {
             Selector::Carousel(_) => SelectorType::Carousel,
             Selector::Color(_) => SelectorType::Color,
             Selector::Number(_) => SelectorType::Number,
+            Selector::FilePath(_) => SelectorType::FilePath,
         }
     }
 }
@@ -63,6 +55,7 @@ pub(crate) enum Selector {
     Carousel(CarouselSelector),
     Color(ColorSelector),
     Number(NumberSelector),
+    FilePath(FilePathSelector),
 }
 
 impl Selector {
@@ -113,6 +106,7 @@ impl Selector {
             )),
             SelectorType::Color => Selector::Color(ColorSelector::new(selector_state, setting)),
             SelectorType::Number => Selector::Number(NumberSelector::new(selector_state, setting)),
+            SelectorType::FilePath => Selector::FilePath(FilePathSelector::new(setting)),
         }
     }
 }
@@ -123,6 +117,7 @@ impl SettingsSelector for Selector {
             Selector::Carousel(selector) => selector.handle_keys(key_event),
             Selector::Color(selector) => selector.handle_keys(key_event),
             Selector::Number(selector) => selector.handle_keys(key_event),
+            Selector::FilePath(_) => None,
         }
     }
 
@@ -131,6 +126,7 @@ impl SettingsSelector for Selector {
             Selector::Carousel(selector) => selector.set_to_active(),
             Selector::Color(selector) => selector.set_to_active(),
             Selector::Number(selector) => selector.set_to_active(),
+            Selector::FilePath(selector) => selector.set_to_active(),
         }
     }
 
@@ -139,26 +135,7 @@ impl SettingsSelector for Selector {
             Selector::Carousel(selector) => selector.set_to_inactive(),
             Selector::Color(selector) => selector.set_to_inactive(),
             Selector::Number(selector) => selector.set_to_inactive(),
-        }
-    }
-
-    fn set_to_disabled(&mut self) {
-        match self {
-            Selector::Carousel(selector) => selector.set_to_disabled(),
-            Selector::Color(selector) => selector.set_to_disabled(),
-            Selector::Number(selector) => selector.set_to_disabled(),
-        }
-    }
-
-    fn update_current_selection(&mut self, selection: SelectableItem) -> Result<(), UpdateError> {
-        match self {
-            Selector::Carousel(carousel_selector) => {
-                carousel_selector.update_current_selection(selection)
-            }
-            Selector::Color(color_selector) => color_selector.update_current_selection(selection),
-            Selector::Number(number_selector) => {
-                number_selector.update_current_selection(selection)
-            }
+            Selector::FilePath(selector) => selector.set_to_inactive(),
         }
     }
 }
@@ -169,6 +146,7 @@ impl TcWidget<'_> for &Selector {
             Selector::Carousel(selector) => selector.render(area, buf, state),
             Selector::Color(selector) => selector.render(area, buf, state),
             Selector::Number(selector) => selector.render(area, buf, state),
+            Selector::FilePath(selector) => selector.render(area, buf, state),
         }
     }
 }

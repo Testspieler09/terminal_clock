@@ -299,7 +299,7 @@ impl SettingMenu {
         }
     }
 
-    fn render_tab(&self, lhs: Rect, rhs: Rect, buf: &mut Buffer, state: &TuiState) {
+    fn render_current_tab(&self, lhs: Rect, rhs: Rect, buf: &mut Buffer, state: &TuiState) {
         let (selectors, idx, content) = match self.current_tab {
             SettingsTab::General(selected_idx) => (
                 &self.general_tab_selectors,
@@ -353,6 +353,68 @@ impl SettingMenu {
                 .style(Style::default().fg(*theme.get(&ThemeColor::Foreground)))
                 .render(padded_area, buf);
         }
+    }
+
+    fn render_tabs(&self, area: Rect, buf: &mut Buffer, fg_style: Style, border_style: Style) {
+        let tabs: Vec<_> = SettingsTab::iter().collect();
+
+        let constraints = vec![Constraint::Fill(1); tabs.len()];
+
+        let areas = Layout::horizontal(constraints).split(area);
+
+        for (i, (tab, area)) in tabs.iter().zip(areas.iter()).enumerate() {
+            let is_active = *tab == self.current_tab;
+
+            let text = if is_active {
+                Line::from(vec![
+                    Span::styled("[", border_style),
+                    Span::raw(tab.as_ref()),
+                    Span::styled("]", border_style),
+                ])
+            } else {
+                Line::from(vec![
+                    Span::styled(format!("{}", i + 1), border_style),
+                    Span::styled(format!("{} ", tab.as_ref()), fg_style),
+                ])
+            };
+
+            text.alignment(Alignment::Center).render(*area, buf);
+        }
+    }
+
+    fn render_content_blocks(
+        interactive_area: Rect,
+        description_area: Rect,
+        buf: &mut Buffer,
+        fg_style: Style,
+        border_style: Style,
+    ) -> (Rect, Rect) {
+        let interactive_block = Block::default()
+            .borders(Borders::TOP | Borders::LEFT | Borders::BOTTOM)
+            .border_set(Set {
+                top_left: NORMAL.vertical_right,
+                ..ROUNDED
+            })
+            .style(fg_style)
+            .border_style(border_style);
+
+        let description_block = Block::bordered()
+            .border_set(Set {
+                top_left: NORMAL.horizontal_down,
+                top_right: NORMAL.vertical_left,
+                bottom_left: NORMAL.horizontal_up,
+                ..ROUNDED
+            })
+            .style(fg_style)
+            .border_style(border_style);
+
+        let interactive_inner = interactive_block.inner(interactive_area);
+        let description_inner = description_block.inner(description_area);
+
+        interactive_block.render(interactive_area, buf);
+        description_block.render(description_area, buf);
+
+        (interactive_inner, description_inner)
     }
 
     pub fn handle_setting_keys(&mut self, key_event: KeyEvent, state: &mut TuiState) {
@@ -419,16 +481,17 @@ impl TcWidget<'_> for &SettingMenu {
         let fg_color = *theme.get(&ThemeColor::Foreground);
         let border_color = *theme.get(&ThemeColor::Borders);
 
+        let fg_style = Style::default().fg(fg_color);
+        let border_style = Style::default().fg(border_color);
+
         let settings_block = Block::bordered()
             .title(generate_title("tab➔".to_string(), fg_color))
-            .style(Style::default().fg(fg_color))
+            .style(fg_style)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(border_color));
+            .border_style(border_style);
 
-        // TODO: refactor later
-        // let [header_section, content_section] =
-        //     Layout::vertical([Constraint::Length(1), Constraint::Fill(1)])
-        //         .areas(settings_block.inner(area));
+        settings_block.render(area, buf);
+
         let [_, header_section, content_section] = Layout::vertical([
             // This constraint is in place, to avoid writing the
             // tab labels over the border of the settings box
@@ -438,69 +501,19 @@ impl TcWidget<'_> for &SettingMenu {
         ])
         .areas(area);
 
-        // TODO: make this automatic instead of manual or add a static assert
-        let header_layout = Layout::horizontal([
-            Constraint::Fill(1),
-            Constraint::Fill(1),
-            Constraint::Fill(1),
-            Constraint::Fill(1),
-            Constraint::Fill(1),
-        ])
-        .split(header_section);
-
-        settings_block.render(area, buf);
-
-        SettingsTab::iter()
-            .zip(&*header_layout)
-            .enumerate()
-            .for_each(|(i, (tab, area))| {
-                let is_active = tab == self.current_tab;
-                let text = if is_active {
-                    Line::from(vec![
-                        Span::from("[").style(Style::default().fg(border_color)),
-                        Span::from(tab.as_ref()),
-                        Span::from("]").style(Style::default().fg(border_color)),
-                    ])
-                } else {
-                    Line::from(vec![
-                        Span::from(format!("{}", i + 1)).style(Style::default().fg(border_color)),
-                        Span::from(tab.as_ref().to_owned() + " ")
-                            .style(Style::default().fg(fg_color)),
-                    ])
-                };
-
-                text.alignment(Alignment::Center).render(*area, buf);
-            });
+        self.render_tabs(header_section, buf, fg_style, border_style);
 
         let [interactive_section, description_section] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(2)]).areas(content_section);
 
-        let interactive_settings_block = Block::default()
-            .borders(Borders::TOP | Borders::LEFT | Borders::BOTTOM)
-            .border_set(Set {
-                top_left: NORMAL.vertical_right,
-                ..ROUNDED
-            })
-            .style(Style::default().fg(fg_color))
-            .border_style(Style::default().fg(border_color));
+        let (inner_interactive_block, inner_description_block) = SettingMenu::render_content_blocks(
+            interactive_section,
+            description_section,
+            buf,
+            fg_style,
+            border_style,
+        );
 
-        let inner_interactive_block = interactive_settings_block.inner(interactive_section);
-
-        let description_block = Block::bordered()
-            .border_set(Set {
-                top_left: NORMAL.horizontal_down,
-                top_right: NORMAL.vertical_left,
-                bottom_left: NORMAL.horizontal_up,
-                ..ROUNDED
-            })
-            .style(Style::default().fg(fg_color))
-            .border_style(Style::default().fg(border_color));
-
-        let inner_description_block = description_block.inner(description_section);
-
-        interactive_settings_block.render(interactive_section, buf);
-        description_block.render(description_section, buf);
-
-        self.render_tab(inner_interactive_block, inner_description_block, buf, state);
+        self.render_current_tab(inner_interactive_block, inner_description_block, buf, state);
     }
 }

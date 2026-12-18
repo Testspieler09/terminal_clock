@@ -199,9 +199,9 @@ fn handle_global_clock_keys(state: &mut TuiState, key_event: KeyEvent) {
     };
 
     match state.application_state {
-        ApplicationState::RunningPomodoro => {} /*state.pomodoro.handle_pomodoro_keys(key)*/,
+        ApplicationState::RunningPomodoro => state.pomodoro.handle_pomodoro_keys(key_event),
         ApplicationState::RunningTimer => state.timer.handle_timer_keys(key_event),
-        ApplicationState::RunningStopwatch => {} /*state.stopwatch.handle_stopwatch_keys(key)*/,
+        ApplicationState::RunningStopwatch => {} /*state.stopwatch.handle_stopwatch_keys(key_event)*/,
         ApplicationState::RunningClock
         | ApplicationState::ShowingHero
         | ApplicationState::ShowingHelp

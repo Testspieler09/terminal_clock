@@ -113,13 +113,13 @@ pub const TIMER_TAB_CONFIG: &'static [SelectorConfig<'static>] = &[
         setting: Setting::Seconds,
         description: &["The number of seconds the timer should count down from"],
     },
-    // SelectorConfig {
-    //     setting: Setting::AlarmPath,
-    //     description: &[
-    //         "The path to the audio file played when the timer finishes.\n
-    //         If empty i.e. `\"\"` terminal clock will try to play the default terminal bell instead.",
-    //     ],
-    // },
+    SelectorConfig {
+        setting: Setting::AlarmPath,
+        description: &[
+            "The path to the audio file played when the timer finishes.\n
+            If empty i.e. `\"\"` terminal clock will try to play the default terminal bell instead.",
+        ],
+    },
 ];
 
 pub const STOPWATCH_TAB_CONFIG: &'static [SelectorConfig<'static>] = &[

@@ -54,11 +54,15 @@ impl TcWidget<'_> for &HelpBox {
         let border_color = *theme.get(&ThemeColor::Borders);
         let highlight_color = *theme.get(&ThemeColor::Accent);
 
+        let fg_style = Style::default().fg(fg_color);
+        let border_style = Style::default().fg(border_color);
+        let highlight_style = Style::default().fg(highlight_color);
+
         let block = Block::bordered()
             .title(generate_title("help".to_string(), fg_color))
-            .style(Style::default().fg(fg_color))
+            .style(fg_style)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(border_color));
+            .border_style(border_style);
 
         let inner_area = block.inner(area);
 
@@ -71,11 +75,7 @@ impl TcWidget<'_> for &HelpBox {
 
         // Render table headers
         Paragraph::new("Key:")
-            .style(
-                Style::default()
-                    .fg(highlight_color)
-                    .add_modifier(Modifier::BOLD),
-            )
+            .style(highlight_style.add_modifier(Modifier::BOLD))
             .alignment(Alignment::Center)
             .render(table_layout[0], buf);
 
@@ -83,14 +83,12 @@ impl TcWidget<'_> for &HelpBox {
             table_layout[1].x,
             table_layout[1].y,
             "Description:",
-            Style::default()
-                .fg(highlight_color)
-                .add_modifier(Modifier::BOLD),
+            highlight_style.add_modifier(Modifier::BOLD),
         );
 
         HELP_BOX_CONTENT.iter().enumerate().for_each(|(i, line)| {
             Paragraph::new(line[0])
-                .style(Style::default().fg(fg_color))
+                .style(fg_style)
                 .alignment(Alignment::Center)
                 .render(
                     Rect {
@@ -106,7 +104,7 @@ impl TcWidget<'_> for &HelpBox {
                 table_layout[1].x,
                 table_layout[1].y + i as u16 + 1,
                 line[1],
-                Style::default().fg(fg_color),
+                fg_style,
             );
         });
     }

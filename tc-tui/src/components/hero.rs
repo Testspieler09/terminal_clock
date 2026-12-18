@@ -144,12 +144,7 @@ impl Widget for &Hero {
             .flex(Flex::Center)
             .split(area);
 
-        label_layout = Layout::vertical([
-            Constraint::Length(3),
-            Constraint::Length(3),
-            Constraint::Length(3),
-        ])
-        .split(label_layout[0]);
+        label_layout = Layout::vertical([Constraint::Length(3); 3]).split(label_layout[0]);
 
         MenuLabel::iter().enumerate().for_each(|(index, label)| {
             let lines = Hero::map_label_to_ascii(&label, &self.active_label);

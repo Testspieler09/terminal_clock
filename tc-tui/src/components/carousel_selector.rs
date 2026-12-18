@@ -19,7 +19,6 @@ use crate::{
         tui::TuiState,
         tui_action::TuiAction,
         tui_constants::{CAROUSEL_SCROLL_PAUSE_MS, CAROUSEL_SCROLL_STEP_MS},
-        tui_error::{UpdateError, UpdateResult},
         tui_traits::TcWidget,
     },
 };
@@ -177,23 +176,6 @@ impl SettingsSelector for CarouselSelector {
     fn set_to_inactive(&mut self) {
         self.selector_state = SelectorState::Inactive;
         self.reset_scroll();
-    }
-
-    fn set_to_disabled(&mut self) {
-        self.selector_state = SelectorState::Disabled;
-    }
-
-    fn update_current_selection(&mut self, selection: SelectableItem) -> UpdateResult<()> {
-        if let Some(idx) = self
-            .options
-            .iter()
-            .position(|item| *item.get_name() == *selection.get_name())
-        {
-            self.current_selection = idx;
-            Ok(())
-        } else {
-            Err(UpdateError)
-        }
     }
 }
 

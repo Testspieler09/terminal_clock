@@ -11,16 +11,13 @@ use crate::{
     TuiState, assets,
     tui_models::{
         number_input::NumericValue,
-        selectable_item::SelectableItem,
         selector::{SelectorState, SettingsSelector},
         settings::{GeneralSetting, PomodoroSetting, Setting, TimerSetting},
         tui_action::{NumericOperation, TuiAction},
-        tui_error::UpdateResult,
         tui_traits::TcWidget,
     },
 };
 
-// TODO: add the global numberpicker component later on that gets rendered over the whole frame
 pub(crate) struct NumberSelector {
     selector_state: SelectorState,
     setting: Setting,
@@ -35,6 +32,7 @@ impl NumberSelector {
     }
 
     fn resolve_number(&self, state: &TuiState) -> u64 {
+        const ERR: &str = "resolve_number called for a non-number setting";
         match self.setting {
             Setting::General(GeneralSetting::RefreshRate) => state.refresh_rate as u64,
             Setting::Pomodoro(setting) => match setting {
@@ -52,15 +50,17 @@ impl NumberSelector {
                 TimerSetting::Hours => state.timer.config.hours as u64,
                 TimerSetting::Minutes => state.timer.config.minutes as u64,
                 TimerSetting::Seconds => state.timer.config.seconds as u64,
+                TimerSetting::AlarmPath => unreachable!("{}", ERR),
             },
             Setting::Stopwatch(setting) => match setting {
                 _ => todo!(),
             },
-            _ => unreachable!("resolve_number called for a non-number setting"),
+            _ => unreachable!("{}", ERR),
         }
     }
 
     fn get_corresponding_action(&self, op: NumericOperation) -> TuiAction {
+        const ERR: &str = "get_corresponding_action called for a non-number setting";
         match self.setting {
             Setting::General(GeneralSetting::RefreshRate) => {
                 TuiAction::UpdateNumericValue(op, NumericValue::RefreshRate)
@@ -90,14 +90,17 @@ impl NumberSelector {
                 TimerSetting::Seconds => {
                     TuiAction::UpdateNumericValue(op, NumericValue::TimerSeconds)
                 }
+                TimerSetting::AlarmPath => unreachable!("{}", ERR),
             },
             Setting::Stopwatch(_) => todo!(),
-            _ => unreachable!("get_corresponding_action called for a non-number setting"),
+            _ => unreachable!("{}", ERR),
         }
     }
 }
 
 impl SettingsSelector for NumberSelector {
+    // TODO: send and add a new msg event, to open a global overlay for in this case entering a
+    // number and handing control over to it (will do automatically by controller)
     fn handle_keys(&mut self, key_event: KeyEvent) -> Option<TuiAction> {
         match key_event.code {
             KeyCode::Char('e') | KeyCode::Char('i') | KeyCode::Char('a') => {
@@ -121,14 +124,6 @@ impl SettingsSelector for NumberSelector {
     fn set_to_inactive(&mut self) {
         self.selector_state = SelectorState::Inactive;
     }
-
-    fn set_to_disabled(&mut self) {
-        self.selector_state = SelectorState::Disabled;
-    }
-
-    fn update_current_selection(&mut self, _selection: SelectableItem) -> UpdateResult<()> {
-        unreachable!("The SettingsSelector will never update the current selection")
-    }
 }
 
 impl TcWidget<'_> for &NumberSelector {
@@ -137,6 +132,8 @@ impl TcWidget<'_> for &NumberSelector {
 
         let highlight_color = *theme.get(&ThemeColor::Selection);
         let default_color = *theme.get(&ThemeColor::Foreground);
+
+        let default_style = Style::default().fg(default_color);
 
         let [_, bottom_row_section] =
             Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(area);
@@ -148,15 +145,15 @@ impl TcWidget<'_> for &NumberSelector {
         .areas(bottom_row_section);
 
         let title = Line::from(vec![
-            Span::from(self.setting.as_ref()).style(Style::default().fg(default_color).bold()),
+            Span::from(self.setting.as_ref()).style(default_style.bold()),
         ]);
 
         let text = Line::from(self.resolve_number(state).to_string());
 
         let style = if self.selector_state == SelectorState::Active {
-            Style::default().fg(default_color).bg(highlight_color)
+            default_style.bg(highlight_color)
         } else {
-            Style::default().fg(default_color)
+            default_style.fg(default_color)
         };
 
         title

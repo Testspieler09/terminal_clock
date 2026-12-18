@@ -35,8 +35,8 @@ impl Default for TimerConfig {
 }
 
 struct TimerState {
-    pub phase: TimerPhase,
-    pub remaining_secs: u64,
+    phase: TimerPhase,
+    remaining_secs: u64,
 }
 
 pub struct NormalTimer {
@@ -66,6 +66,13 @@ impl NormalTimer {
             },
             last_tick: Instant::now(),
         }
+    }
+
+    pub fn reset(&mut self) {
+        self.state.phase = TimerPhase::NotStarted;
+        self.state.remaining_secs = self.config.hours as u64 * 60 * 60
+            + self.config.minutes as u64 * 60
+            + self.config.seconds as u64;
     }
 
     pub fn tick(&mut self) {
@@ -129,14 +136,7 @@ impl NormalTimer {
         }
     }
 
-    fn reset(&mut self) {
-        self.state.phase = TimerPhase::NotStarted;
-        self.state.remaining_secs = self.config.hours as u64 * 60 * 60
-            + self.config.minutes as u64 * 60
-            + self.config.seconds as u64;
-    }
-
-    pub(crate) fn handle_timer_keys(&mut self, key_event: KeyEvent) {
+    pub fn handle_timer_keys(&mut self, key_event: KeyEvent) {
         match key_event.code {
             KeyCode::Char(' ') | KeyCode::Pause => self.toggle_phase(),
             KeyCode::Char('r') | KeyCode::Char('R') => self.reset(),

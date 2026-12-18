@@ -36,7 +36,10 @@ pub fn setup_panic_hook() {
     let default_hook = panic::take_hook();
 
     panic::set_hook(Box::new(move |info| {
-        let _ = execute!(stdout(), DisableMouseCapture);
+        if let Err(err) = execute!(stdout(), DisableMouseCapture) {
+            eprintln!("Failed to disable mouse capture: {err}");
+        }
+
         ratatui::restore();
 
         #[cfg(debug_assertions)]
@@ -55,23 +58,30 @@ pub fn setup_panic_hook() {
 
             let backtrace = Backtrace::force_capture();
 
-            let _ = writeln!(file, "\n========== APPLICATION CRASH ==========");
-            let _ = writeln!(file, "Time: {:?}", SystemTime::now());
-            let _ = writeln!(file, "Panic: {info}");
+            let write_result = (|| -> std::io::Result<()> {
+                writeln!(file, "\n========== APPLICATION CRASH ==========")?;
+                writeln!(file, "Time: {:?}", SystemTime::now())?;
+                writeln!(file, "Panic: {info}")?;
 
-            if let Some(location) = info.location() {
-                let _ = writeln!(
-                    file,
-                    "Location: {}:{}:{}",
-                    location.file(),
-                    location.line(),
-                    location.column()
-                );
+                if let Some(location) = info.location() {
+                    writeln!(
+                        file,
+                        "Location: {}:{}:{}",
+                        location.file(),
+                        location.line(),
+                        location.column()
+                    )?;
+                }
+
+                writeln!(file, "\nBacktrace:\n{backtrace}")?;
+                writeln!(file, "=======================================\n")?;
+
+                file.flush()
+            })();
+
+            if let Err(err) = write_result {
+                eprintln!("Failed to write crash log: {err}");
             }
-
-            let _ = writeln!(file, "\nBacktrace:\n{backtrace}");
-            let _ = writeln!(file, "=======================================\n");
-            let _ = file.flush();
 
             eprintln!("A crash occurred. See crash.log for details.");
         }

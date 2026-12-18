@@ -15,19 +15,19 @@ Written by a human for human.
 
 Three main clock configurations:
 
-<!-- TODO: make it an overview table -->
-- ColorClock
-- AnalogClock
-- DigitalClock
+| Clockface Type | Key Characteristics |
+|---|---|
+| **ColorClock** | You will provide LED coordinates for the ascii character that should be colored. Thus enabling a clockfaces with a static ASCII art. |
+| **AnalogClock** (not yet implemented) | You will provide a static clockface and the center of it. The clock hands will be generated automatically. |
+| **DigitalClock** (not yet implemented) | Similar to the ColorClock but enabling to hide the inactive parts of the ascii art. |
 
-
-Possible Usage Modes:
+**Possible Usage Modes:**
 - Normal Clock
 - Timer
 - Stopwatch
 - Pomodoro
 
-It furthermore supports mouse events, color themes and quotes.
+It furthermore supports mouse events, color themes, quotes and runtime settings updates.
 
 ## Configuration
 ...

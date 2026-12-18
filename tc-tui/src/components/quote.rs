@@ -29,20 +29,15 @@ impl TcWidget<'_> for &Quote {
         let theme = assets().get_color_theme(state.color_theme_idx);
         let final_text = self.final_quote_string();
 
-        if let Some(color) = self.accent_color {
-            Paragraph::new(Span::styled(
-                final_text,
-                Style::default().fg(color).add_modifier(Modifier::BOLD),
-            ))
-            .render(area, buf);
-        } else {
-            Paragraph::new(Span::styled(
-                final_text,
-                Style::default()
-                    .fg(*theme.get(&ThemeColor::Accent))
-                    .add_modifier(Modifier::BOLD),
-            ))
-            .render(area, buf);
-        }
+        let color = match self.accent_color {
+            Some(color) => color,
+            None => *theme.get(&ThemeColor::Accent),
+        };
+
+        Paragraph::new(Span::styled(
+            final_text,
+            Style::default().fg(color).add_modifier(Modifier::BOLD),
+        ))
+        .render(area, buf);
     }
 }
