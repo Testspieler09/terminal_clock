@@ -34,4 +34,5 @@ It furthermore supports mouse events, color themes and quotes.
 
 ## Design Decisions
 
-* **No blinking separator option:** Unlike physical digital clocks, the separator (`:`) does not blink by default, and no configuration or flag is planned to enable it. Because the clock supports a configurable refresh rate, tying a blink cycle to redraw intervals would result in inconsistent timing across different configurations—or require running a separate sub-second timer loop that unnecessarily increases CPU wakeups for a purely cosmetic effect.
+- **No blinking separator:** The `:` separator never blinks. A separate timer would add unnecessary CPU wakeups, while tying blinking to the refresh rate would produce inconsistent timing.
+- **No Nerd Fonts:** Default clock faces use only standard characters and widely available fonts to ensure compatibility across terminals.
